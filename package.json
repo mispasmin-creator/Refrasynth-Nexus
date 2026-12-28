@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build-backend.mjs && node frontend/build.mjs",
     "start": "node backend/serve.mjs",
-    "dev": "node --watch-path=vite.config.js --watch-path=scripts --watch-path=backend --watch-path=frontend/src/workspace/shared/access.js --watch-path=frontend/src/workspace/shared/validation.js backend/serve.mjs --source",
+    "dev": "node --watch-path=vite.config.js --watch-path=scripts --watch-path=backend --watch-path=frontend/src/workspace/shared/access.js --watch-path=frontend/src/workspace/shared/data-access.js --watch-path=frontend/src/workspace/shared/validation.js backend/serve.mjs --source",
     "test": "node --test tests/*.test.mjs",
     "reset-admin": "node backend/auth/reset-admin.mjs",
     "dev:fast": "node scripts/dev.mjs fast",

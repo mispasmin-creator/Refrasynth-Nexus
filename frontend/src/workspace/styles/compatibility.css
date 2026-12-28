@@ -1,0 +1,38 @@
+/* Shared by the shell and every embedded module. Firefox is the visual reference.
+   Keep engine corrections outside Firefox so its existing cascade stays intact. */
+@supports not (-moz-appearance: none) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Safari's native search decoration consumes space absent in Firefox. */
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+
+  /* Prevent WebKit's date editor minimum content width from expanding filters.
+     Retain the native picker indicator and keyboard editing. */
+  input::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  input::-webkit-datetime-edit {
+    min-width: 0;
+    padding: 0;
+  }
+
+  /* Replaced iframe elements otherwise retain an intrinsic flex basis in WebKit. */
+  .full > iframe[data-module-frame] {
+    flex-basis: 0;
+    height: 0;
+  }
+
+  /* Use Firefox's standard scrollbar sizing, rather than module WebKit-only
+     6px scrollbars. Preserve explicit thin/hidden scroll area utilities. */
+  html::-webkit-scrollbar,
+  html body *:not(.custom-scrollbar-thin, .scrollbar-hide)::-webkit-scrollbar {
+    width: auto;
+    height: auto;
+  }
+}

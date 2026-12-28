@@ -446,7 +446,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({
 	};
 
 	return (
-		<div className="min-h-full w-full bg-slate-50 p-3 sm:p-4 space-y-3 font-[Calibri,Arial,sans-serif]">
+		<div data-workspace-tab={activeTab} className="min-h-full w-full bg-slate-50 p-3 sm:p-4 space-y-3 font-[Calibri,Arial,sans-serif]">
 			{/* Success Notification Banner */}
 			{successPoNo && (
 				<div className="max-w-6xl mx-auto bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3 animate-in fade-in">

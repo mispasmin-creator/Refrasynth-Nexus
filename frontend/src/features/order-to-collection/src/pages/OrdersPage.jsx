@@ -1064,7 +1064,7 @@ export default function OrdersPage() {
 	};
 
 	return (
-		<div className="h-full flex flex-col space-y-4 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+		<div data-workspace-tab={statusTab} className="h-full flex flex-col space-y-4 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			{/* Sticky Page Header + Alerts + Filters (stays fixed while table scrolls) */}
 			<div className="shrink-0 space-y-4">
 				{/* Page Header */}

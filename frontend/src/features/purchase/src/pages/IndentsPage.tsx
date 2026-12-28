@@ -208,7 +208,7 @@ export const IndentsPage: React.FC<IndentsPageProps> = ({
 	});
 
 	return (
-		<div className="p-3 sm:p-4 space-y-3 w-full min-w-0 bg-[var(--theme-canvas)] min-h-full">
+		<div data-workspace-tab={activeTab} className="p-3 sm:p-4 space-y-3 w-full min-w-0 bg-[var(--theme-canvas)] min-h-full">
 			{/* Compact Single Header Bar with Tabs */}
 			<div className="bg-white px-4 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-2.5">
@@ -229,8 +229,9 @@ export const IndentsPage: React.FC<IndentsPageProps> = ({
 
 				{/* Tab Toggle: Form vs History */}
 				<div className="flex items-center bg-slate-100 p-0.5 gap-1 rounded-lg text-xs font-semibold">
-					{canRaise && (
+					{(
 						<button
+							data-workspace-action="add" data-workspace-tab="form"
 							type="button"
 							onClick={() => setActiveTab("form")}
 							className={`inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-md transition-all cursor-pointer ${

@@ -1,3 +1,4 @@
+import { permissionColumns } from "@/components/ui/permission-columns";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -39,7 +40,7 @@ import {
 	ShieldCheck,
 	FileCheck,
 } from "lucide-react";
-import { canStoreAct, useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { formatDateTime, parseCustomDate } from "@/lib/utils";
 const money = (v: unknown) =>
 	"₹" +
@@ -474,18 +475,15 @@ export default function RejectForGRN() {
 		};
 	}, [filterOpen]);
 	const source: Data[] = tab === "pending" ? pendingData : historyData;
-	const allowed = canStoreAct("pending", "approve");
 	const cols = useMemo(
 		() =>
 			tab === "pending"
-				? allowed
-					? [
+				? permissionColumns([
 							{ key: "action", label: "Action", width: 85 } as Col,
 							...pendingCols,
-						]
-					: pendingCols
+						], "pending", "approve")
 				: historyCols,
-		[tab, allowed],
+		[tab],
 	);
 	const fields = useMemo(
 		() => [
@@ -607,6 +605,7 @@ export default function RejectForGRN() {
 		if (c.key === "action")
 			return (
 				<button
+					data-workspace-action="approve" data-workspace-tab="pending"
 					type="button"
 					className="grn-small"
 					onClick={() => {
@@ -1177,6 +1176,7 @@ export default function RejectForGRN() {
 									<button
 										type="submit"
 										className="grn-active"
+										data-workspace-action="approve" data-workspace-tab="pending"
 										disabled={
 											submitting || !decision || !debit || !reason.trim()
 										}

@@ -53,6 +53,24 @@ test('Purchase Fullkitting dispatches the original handler against an in-memory 
  assert.deepEqual(client.writes.map(w=>w.table),['fullkitting_records'])
 })
 
+test('Purchase document loading preserves file selection and batches duplicate signing paths',async()=>{
+ const client=memoryClient({
+  material_lifts:[{id:'lift-id',lift_number:'LIFT-1',bill_image_path:'fallback.pdf'}],
+  material_receipts:[{lift_id:'lift-id',weight_slip_copy_path:'receipt.pdf'}],
+  account_entries:[{lift_id:'lift-id',bill_image_path:'account-documents/shared.pdf',weight_slip_copy_path:'account-documents/shared.pdf'}],
+  purchase_mismatches:[],
+ })
+ const signed=[]
+ client.storage={from:bucket=>({async createSignedUrls(paths,expiry){
+  signed.push({bucket,paths,expiry});return {data:paths.map(path=>({path,signedUrl:`signed:${path}`}))}
+ }})}
+ const result=await purchaseAction({method:'GET',path:'/api/purchase-returns/lifts/LIFT-1/documents'},source('purchase'),{clientFactory:()=>client})
+ assert.equal(result.status,200)
+ assert.deepEqual(JSON.parse(result.body),{billImage:'signed:shared.pdf',weightSlip:'signed:shared.pdf',mismatchRemark:''})
+ assert.deepEqual(signed,[{bucket:'account-documents',paths:['shared.pdf'],expiry:3600}])
+ assert.equal(client.writes.length,0)
+})
+
 test('gateway rejects preview, legacy, missing access, cross-system and unknown Purchase routes before mutation',async()=>{
  let writes=0
  const execute=createBusinessActions(catalog,{environment:()=>env,fetcher:()=>assert.fail('No transport expected'),purchase:async()=>{writes++;return {status:200}}})
@@ -117,6 +135,65 @@ test('Orders Master Data changes preserve tab permissions and use optimistic con
  assert.equal(result.status,200)
  await assert.rejects(()=>ordersAction(catalog,actor,{...input,payload:{matrix:[['Party Names','Product Name'],['Party B','Item B']]}},source('orders'),{clientFactory:()=>client}),e=>e.status===403)
  assert.equal(client.writes.length,1)
+})
+
+test('Orders batches authorize every row and preserve stop-on-error partial saves',async()=>{
+ const client=memoryClient({orders:[{id:'order-id',seq:1,check_po_at:null,extra:{}}]})
+ const actor=user({'orders/check-po':['read','write']})
+ const input={page:'/check-po',method:'POST',path:'/api/workspace-sheet-batch',payload:{stopOnError:true,requests:[
+  {action:'update',sheetName:'FMS',rowIndex:7,rowDataObj:{'Status 1':'Done'}},
+  {action:'update',sheetName:'FMS',rowIndex:7,rowDataObj:{'Actual 2':'2026-01-01T10:00:00Z'}},
+  {action:'update',sheetName:'FMS',rowIndex:7,rowDataObj:{'Remark 1':'must not run'}},
+ ]}}
+ const response=await ordersAction(catalog,actor,input,source('orders'),{clientFactory:()=>client})
+ assert.equal(response.status,200)
+ const result=JSON.parse(response.body)
+ assert.deepEqual(result.results.map(row=>row.success),[true,false])
+ assert.equal(result.results[1].status,403)
+ assert.equal(client.writes.length,1)
+ assert.equal(client.db.orders[0].extra.status1,'Done')
+})
+
+test('independent Orders batch updates continue after a denied row without merging fields',async()=>{
+ const client=memoryClient({orders:[{id:'order-id',seq:1,check_po_at:null,extra:{existing:'kept'}}]})
+ const actor=user({'orders/check-po':['read','write']})
+ const input={page:'/check-po',method:'POST',path:'/api/workspace-sheet-batch',payload:{stopOnError:false,requests:[
+  {action:'update',sheetName:'FMS',rowIndex:7,rowDataObj:{'Actual 2':'2026-01-01T10:00:00Z'}},
+  {action:'update',sheetName:'FMS',rowIndex:7,rowDataObj:{'Status 1':'Done'}},
+  {action:'update',sheetName:'FMS',rowIndex:7,rowDataObj:{'Remark 1':'reviewed'}},
+ ]}}
+ const response=await ordersAction(catalog,actor,input,source('orders'),{clientFactory:()=>client})
+ assert.deepEqual(JSON.parse(response.body).results.map(row=>row.success),[false,true,true])
+ assert.equal(client.writes.length,2)
+ assert.deepEqual(client.db.orders[0].extra,{existing:'kept',status1:'Done'})
+ assert.equal(client.db.orders[0].check_po_remark,'reviewed')
+})
+
+test('Orders batch link prefetch replaces repeated foreign-key lookups and stays request scoped',async t=>{
+ t.mock.method(console,'error',()=>{})
+ const client=memoryClient({orders:[{id:'order-id',do_number:'DO-1'}]})
+ const queries=[];const from=client.from
+ client.from=table=>{queries.push(table);return from(table)}
+ const actor=user({'orders/dispatch-planning':['read','write'],'orders/dispatch-planning#Pending':['read','write']})
+ const requests=[1,2,3].map(n=>({action:'insert',sheetName:'Dispatch',rowDataObj:{'D Number':`D-${n}`,'Delivery Order No.':'DO-1','Qty To Be Dispatched':1}}))
+ const input={page:'/dispatch-planning',method:'POST',path:'/api/workspace-sheet-batch',payload:{stopOnError:true,requests}}
+ const response=await ordersAction(catalog,actor,input,source('orders'),{clientFactory:()=>client})
+ assert.ok(JSON.parse(response.body).results.every(row=>row.success),response.body)
+ assert.equal(queries.filter(table=>table==='orders').length,1)
+ assert.equal(client.db.dispatches.length,3)
+ client.db.orders[0].do_number='changed'
+ const next=await ordersAction(catalog,actor,{...input,payload:{stopOnError:true,requests:[requests[0]]}},source('orders'),{clientFactory:()=>client})
+ assert.equal(JSON.parse(next.body).results[0].success,false)
+ assert.equal(client.db.dispatches.length,3)
+})
+
+test('malformed or oversized Orders batches never execute writes',async()=>{
+ const client=memoryClient()
+ const input={page:'/check-po',method:'POST',path:'/api/workspace-sheet-batch'}
+ for(const payload of [{requests:[],stopOnError:true},{requests:Array(51).fill({action:'update'}),stopOnError:false},{requests:[{action:'read'}],stopOnError:true},{requests:[{action:'update'}]}]){
+  await assert.rejects(()=>ordersAction(catalog,admin,{...input,payload},source('orders'),{clientFactory:()=>client}),error=>error.status===400)
+ }
+ assert.equal(client.writes.length,0)
 })
 
 test('file proxy permits the configured bucket and rejects cross-bucket or traversal uploads',async()=>{

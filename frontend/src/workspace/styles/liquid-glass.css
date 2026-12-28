@@ -12,21 +12,8 @@
   background: var(--lg-pill) !important; color: var(--theme-text); box-shadow: inset 0 1px 0 var(--lg-edge);
  }
  [data-rfs-glass-menu] {animation: rfs-lg-menu-in 140ms ease-out;}
- /* Progressive enhancement keeps native select/change/keyboard semantics.
-    Unsupported browsers retain the existing native picker and theme colors. */
- @supports (appearance: base-select) and selector(select::picker(select)) {
-  html body select:not([multiple],[size]),html body select:not([multiple],[size])::picker(select) {appearance: base-select;}
-  html body select:not([multiple],[size])::picker(select) {
-   background: var(--lg-surface); color: var(--theme-text); border: 1px solid var(--lg-edge);
-   border-radius: 8px; box-shadow: var(--lg-rim); padding: 4px;
-   max-block-size: min(320px,65dvh); overflow: auto; font: inherit;
-  }
-  html body select:not([multiple],[size]) option {
-   background: transparent !important; color: var(--theme-text); border-radius: 5px;
-  }
-  html body select:not([multiple],[size]) option:is(:hover,:focus,:checked) {background: var(--lg-pill) !important;}
-  html body select::picker-icon {color: var(--theme-muted);}
- }
+ /* Retain the native picker used by the Firefox reference in every engine.
+    base-select changes both the closed control metrics and the option popup. */
  /* Detected Tailwind tab groups share the same hover for either state. */
  html body #root .rfs-lg-tab-group > button:hover:not(:disabled,[aria-disabled="true"]) {
   background: var(--lg-pill); color: var(--theme-text); border-color: var(--lg-edge); box-shadow: var(--lg-rim);

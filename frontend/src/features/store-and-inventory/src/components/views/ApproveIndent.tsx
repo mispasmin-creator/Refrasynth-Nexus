@@ -1,3 +1,4 @@
+import { permissionColumns } from "@/components/ui/permission-columns";
 import { type ColumnDef, type Row } from "@tanstack/react-table";
 import DataTable from "../element/DataTable";
 import { useEffect, useState, useMemo } from "react";
@@ -30,7 +31,7 @@ import { PuffLoader as Loader } from "react-spinners";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { PenSquare, CheckSquare } from "lucide-react";
 import { formatDate } from "@/lib/utils";
-import { canStoreAct, useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import Heading from "../element/Heading";
 import { Pill } from "../ui/pill";
 import { Input } from "../ui/input";
@@ -153,8 +154,6 @@ html[data-night] #root .indent-approval-page .indent-approval-frame tbody tr:nth
 
 export default function ApproveIndent() {
 	const { user } = useAuth();
-	const canApprove = canStoreAct("pending", "approve");
-	const canEditHistory = canStoreAct("history");
 	const [allData, setAllData] = useState<IndentRecord[]>([]);
 	const [dataLoading, setDataLoading] = useState(true);
 	const [selectedIndent, setSelectedIndent] = useState<IndentRecord | null>(
@@ -275,8 +274,7 @@ export default function ApproveIndent() {
 
 	const columns = useMemo<ColumnDef<IndentRecord>[]>(
 		() => [
-			...(canApprove
-				? [
+			...(permissionColumns([
 						{
 							id: "select",
 							header: ({ table }: { table: any }) => (
@@ -335,8 +333,7 @@ export default function ApproveIndent() {
 								);
 							},
 						},
-					]
-				: []),
+					], "pending", "approve")),
 			{ accessorKey: "indent_number", header: "Indent No." },
 			{
 				accessorKey: "product_name",
@@ -355,8 +352,7 @@ export default function ApproveIndent() {
 				accessorKey: "quantity",
 				header: "Req Qty",
 			},
-			...(canApprove
-				? [
+			...(permissionColumns([
 						{
 							header: "Approve Qty",
 							id: "approve_qty",
@@ -392,8 +388,7 @@ export default function ApproveIndent() {
 								);
 							},
 						},
-					]
-				: [{ accessorKey: "uom", header: "UOM" }]),
+					], "pending", "approve")),
 			{ accessorKey: "firm_name_match", header: "Firm Name" },
 			{ accessorKey: "indenter_name", header: "Indenter" },
 			{ accessorKey: "department", header: "Category" },
@@ -482,7 +477,7 @@ export default function ApproveIndent() {
 						: "-",
 			},
 		],
-		[canApprove],
+		[],
 	);
 
 	const historyColumns = useMemo<ColumnDef<IndentRecord>[]>(
@@ -528,7 +523,7 @@ export default function ApproveIndent() {
 					) : (
 						<div className="flex items-center justify-end gap-2">
 							{row.original.approved_quantity}
-							{canEditHistory && (
+							{(<span style={{display:'contents'}} data-workspace-tab={"history"} data-workspace-action-scope={"write"}>{(
 								<Button
 									variant="ghost"
 									size="icon"
@@ -537,7 +532,7 @@ export default function ApproveIndent() {
 								>
 									<PenSquare className="h-3 w-3" />
 								</Button>
-							)}
+							)}</span>)}
 						</div>
 					);
 				},
@@ -560,7 +555,7 @@ export default function ApproveIndent() {
 					) : (
 						<div className="flex items-center gap-2">
 							{row.original.uom}
-							{canEditHistory && !isEditing && (
+							{(<span style={{display:'contents'}} data-workspace-tab={"history"} data-workspace-action-scope={"write"}>{!isEditing && (
 								<Button
 									variant="ghost"
 									size="icon"
@@ -569,7 +564,7 @@ export default function ApproveIndent() {
 								>
 									<PenSquare className="h-3 w-3" />
 								</Button>
-							)}
+							)}</span>)}
 						</div>
 					);
 				},
@@ -629,8 +624,7 @@ export default function ApproveIndent() {
 						? formatDate(new Date(row.original.planned1))
 						: "-",
 			},
-			...(canEditHistory
-				? [
+			...(permissionColumns([
 						{
 							id: "editActions",
 							cell: ({
@@ -658,10 +652,9 @@ export default function ApproveIndent() {
 								) : null;
 							},
 						},
-					]
-				: []),
+					], "history", "write")),
 		],
-		[canEditHistory, handleEditClick, handleSaveEdit, handleCancelEdit],
+		[handleEditClick, handleSaveEdit, handleCancelEdit],
 	);
 
 	const schema = z
@@ -875,7 +868,7 @@ export default function ApproveIndent() {
 									>
 										<DownloadOutlined /> CSV
 									</Button>
-									{canApprove && selectedCount > 0 && (
+									{(<span style={{display:'contents'}} data-workspace-tab={"pending"} data-workspace-action-scope={"approve"}>{selectedCount > 0 && (
 										<Button
 											type="button"
 											onClick={handleBulkSubmit}
@@ -887,7 +880,7 @@ export default function ApproveIndent() {
 												? "Processing..."
 												: `Submit (${selectedCount})`}
 										</Button>
-									)}
+									)}</span>)}
 								</>
 							}
 						/>

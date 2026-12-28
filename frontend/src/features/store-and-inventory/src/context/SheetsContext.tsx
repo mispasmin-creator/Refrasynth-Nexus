@@ -51,6 +51,8 @@ import type { PaymentsSheet } from '@/types/sheets';
 
 import { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
+import { createRefreshQueue } from '../../../../workspace/shared/refresh-queue.js';
+import { createQueryReads } from '../../../../workspace/shared/query-reads.js';
 
 interface SheetsState {
     updateReceivedSheet: () => void;
@@ -103,7 +105,28 @@ interface SheetsState {
 
 const SheetsContext = createContext<SheetsState | null>(null);
 
+// The bridge shares the server's page/table dependency map. Standalone mode
+// keeps its existing readers; unrelated workspace datasets are never requested.
+function needsTable(table: string) {
+    return (window as Window & { canReadWorkspaceTable?: (table: string) => boolean })
+        .canReadWorkspaceTable?.(table) ?? true;
+}
+
 export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
+    const [reads] = useState(() => createQueryReads());
+    function readStore<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+        return reads.read([location.hash.split('?')[0], key], fetcher);
+    }
+    useEffect(() => {
+        const clear = () => reads.clear();
+        window.addEventListener('workspace:refresh-data', clear);
+        window.addEventListener('workspace:permissions-updated', clear);
+        return () => {
+            window.removeEventListener('workspace:refresh-data', clear);
+            window.removeEventListener('workspace:permissions-updated', clear);
+            reads.clear();
+        };
+    }, [reads]);
     const [indentSheet, setIndentSheet] = useState<IndentSheet[]>([]);
     const [storeSheet, setStoreInSheet] = useState<StoreInSheet[]>([]);
     const [receivedSheet, setReceivedSheet] = useState<ReceivedSheet[]>([]);
@@ -126,6 +149,7 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     const [inventoryLoading, setInventoryLoading] = useState(true);
     const [allLoading, setAllLoading] = useState(true);
     const refreshInFlight = useRef<Promise<void> | null>(null);
+    const refreshQueue = useRef<(() => Promise<void>) | null>(null);
 
     const [storeInLoading, setStoreInLoading] = useState(true);
     const [paymentsSheet, setPaymentsSheet] = useState<PaymentsSheet[]>([]);
@@ -152,8 +176,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     const sheets = storeSheet;
 
     function updateStoreInSheet() {
+        if (!needsTable('store_in')) { setStoreInSheet([]); setStoreInLoading(false); return Promise.resolve(); }
         setStoreInLoading(true);
-        return fetchStoreInRecords()
+        return readStore('store-in', fetchStoreInRecords)
             .then((res) => {
                 // Map to StoreInSheet format
                 const mapped = res.map((r: any) => ({
@@ -172,8 +197,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateIssueSheet() {
+        if (!needsTable('issue')) { setIssueSheet([]); setIssueLoading(false); return Promise.resolve(); }
         setIssueLoading(true);
-        return fetchIssueRecords()
+        return readStore('issues', fetchIssueRecords)
             .then((res) => {
                 const mapped = res.map(r => ({
                     issueNo: r.issue_no,
@@ -200,8 +226,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateIndentSheet() {
+        if (!needsTable('indent')) { setIndentSheet([]); setIndentLoading(false); return Promise.resolve(); }
         setIndentLoading(true);
-        return fetchIndentRecords()
+        return readStore('indents', fetchIndentRecords)
             .then((res) => {
                 const mapped = res.map(r => ({
                     indentNumber: r.indent_number,
@@ -249,9 +276,10 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateReceivedSheet() {
+        if (!needsTable('store_in')) { setReceivedSheet([]); setReceivedLoading(false); return Promise.resolve(); }
         setReceivedLoading(true);
         // Using StoreIn service for received items as they are related
-        return fetchStoreInRecords()
+        return readStore('store-in', fetchStoreInRecords)
             .then((res) => {
                 const mapped = res.filter(r => r.actual6 !== '').map(r => ({
                     timestamp: r.timestamp,
@@ -279,8 +307,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updatePoMasterSheet() {
+        if (!needsTable('po_master')) { setPoMasterSheet([]); setPoMasterLoading(false); return Promise.resolve(); }
         setPoMasterLoading(true);
-        return fetchPoMaster()
+        return readStore('po-master', fetchPoMaster)
             .then((res) => {
                 setPoMasterSheet(res as unknown as PoMasterSheet[]);
                 setPoMasterLoading(false);
@@ -292,8 +321,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateInventorySheet() {
+        if (!needsTable('inventory')) { setInventorySheet([]); setInventoryLoading(false); return Promise.resolve(); }
         setInventoryLoading(true);
-        return fetchInventoryRecords()
+        return readStore('inventory', fetchInventoryRecords)
             .then((res) => {
                 setInventorySheet(res as unknown as InventorySheet[]);
                 setInventoryLoading(false);
@@ -305,7 +335,8 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateMasterSheet() {
-        return fetchMasterOptions()
+        if (!needsTable('master')) { setMasterSheet(undefined); return Promise.resolve(); }
+        return readStore('master', fetchMasterOptions)
             .then((res) => {
                 setMasterSheet(res as unknown as MasterSheet);
             })
@@ -315,8 +346,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateFullkittingSheet() {
+        if (!needsTable('fullkitting')) { setFullkittingSheet([]); setFullkittingLoading(false); return Promise.resolve(); }
         setFullkittingLoading(true);
-        return fetchFullkittingRecords()
+        return readStore('fullkitting', fetchFullkittingRecords)
             .then((res) => {
                 const mapped = res.map(r => ({
                     ...r,
@@ -332,8 +364,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updatePaymentsSheet() {
+        if (!needsTable('payments')) { setPaymentsSheet([]); setPaymentsLoading(false); return Promise.resolve(); }
         setPaymentsLoading(true);
-        return fetchPayments()
+        return readStore('payments', fetchPayments)
             .then((res) => {
                 setPaymentsSheet(res as unknown as PaymentsSheet[]);
                 setPaymentsLoading(false);
@@ -345,8 +378,9 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updatePaymentHistorySheet() {
+        if (!needsTable('payments')) { setPaymentHistorySheet([]); setPaymentHistoryLoading(false); return Promise.resolve(); }
         setPaymentHistoryLoading(true);
-        return fetchPaymentHistory()
+        return readStore('payment-history', fetchPaymentHistory)
             .then((res) => {
                 setPaymentHistorySheet(res as unknown as PaymentHistory[]);
                 setPaymentHistoryLoading(false);
@@ -358,9 +392,14 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     function updateAll(): Promise<void> {
+        refreshQueue.current ??= createRefreshQueue(() => refreshAll());
+        return refreshQueue.current!();
+    }
+
+    function refreshAll(): Promise<void> {
+        reads.clear();
         // Manual refresh after a save must fetch again, even if an older poll
         // started before that save. Background polls never queue extra work.
-        if (refreshInFlight.current) return refreshInFlight.current.then(() => updateAll());
         setAllLoading(true);
         const refresh = Promise.allSettled([
             updateMasterSheet(), updateReceivedSheet(), updateIndentSheet(),
@@ -387,7 +426,14 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
                 if (!refreshInFlight.current) void updateAll();
             }, 30000); // 30,000 ms = 30 seconds
 
-            return () => clearInterval(intervalId);
+            const refreshPage = () => { void updateAll(); };
+            window.addEventListener('hashchange', refreshPage);
+            window.addEventListener('workspace:permissions-updated', refreshPage);
+            return () => {
+                clearInterval(intervalId);
+                window.removeEventListener('hashchange', refreshPage);
+                window.removeEventListener('workspace:permissions-updated', refreshPage);
+            };
         } catch (e) {
             toast.error('Something went wrong while fetching data');
         } finally {
@@ -395,9 +441,10 @@ export const SheetsProvider = ({ children }: { children: React.ReactNode }) => {
     }, []);
 
     function updateTallyEntrySheet() {
+        if (!needsTable('tally_entry')) { setTallyEntrySheet([]); setTallyEntryLoading(false); return Promise.resolve(); }
         setTallyEntryLoading(true);
         console.log('🔄 Fetching Tally Entry records...');
-        return fetchTallyEntryRecords()
+        return readStore('tally-entry', fetchTallyEntryRecords)
             .then((res) => {
                 console.log(`✅ Received ${res.length} Tally Entry records`);
                 const mapped = res.map(r => ({

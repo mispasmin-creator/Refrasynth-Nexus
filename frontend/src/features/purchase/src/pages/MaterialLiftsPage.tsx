@@ -252,7 +252,7 @@ export const MaterialLiftsPage: React.FC<MaterialLiftsPageProps> = ({
 		`h-full min-w-0 truncate whitespace-nowrap rounded-full px-2 text-[11px] transition-colors ${selected ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-600 hover:text-slate-900"}`;
 
 	return (
-		<div
+		<div data-workspace-tab={activeTab}
 			className="h-full min-w-0 flex flex-col bg-white p-3 gap-3"
 			style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 		>

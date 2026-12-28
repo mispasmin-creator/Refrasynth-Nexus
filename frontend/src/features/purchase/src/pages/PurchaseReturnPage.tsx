@@ -97,7 +97,7 @@ export const PurchaseReturnPage: React.FC<PurchaseReturnPageProps> = ({
 				),
 		);
 	return (
-		<div className="purchase-return-page min-h-full min-w-0 bg-white p-3 flex flex-col gap-3 [font-family:Calibri,sans-serif]">
+		<div data-workspace-tab={tab} className="purchase-return-page min-h-full min-w-0 bg-white p-3 flex flex-col gap-3 [font-family:Calibri,sans-serif]">
 			<style>{`
         .purchase-return-page .pr-tabs { background:var(--theme-wash) !important; border:1px solid var(--theme-border) !important; }
         .purchase-return-page .pr-tabs button, .purchase-return-page .pr-tabs button:hover, .purchase-return-page .pr-tabs button:focus, .purchase-return-page .pr-tabs button:active { background:transparent !important; color:var(--theme-text) !important; border:1px solid transparent !important; box-shadow:none !important; background-image:none !important; }

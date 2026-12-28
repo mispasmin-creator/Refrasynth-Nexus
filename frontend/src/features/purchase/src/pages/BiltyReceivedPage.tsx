@@ -216,7 +216,7 @@ export const BiltyReceivedPage: React.FC<BiltyReceivedPageProps> = ({
 	}, [biltyList, effectiveSearch]);
 
 	return (
-		<div
+		<div data-workspace-tab={activeTab}
 			style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 			className="flex flex-col bg-[var(--theme-wash)] p-3 gap-3 min-w-0 w-full"
 		>

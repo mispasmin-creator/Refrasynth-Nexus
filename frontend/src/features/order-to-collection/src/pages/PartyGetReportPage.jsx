@@ -389,7 +389,7 @@ export default function PartyGetReportPage() {
 	};
 
 	return (
-		<div className="h-full min-w-0 flex flex-col bg-slate-50 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+		<div data-workspace-tab={statusTab} className="h-full min-w-0 flex flex-col bg-slate-50 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			{/* ── Sticky Page Header + Alerts + Filters ── */}
 			<div className="shrink-0 space-y-3">
 				<div className="flex items-center justify-between">

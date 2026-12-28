@@ -1,3 +1,4 @@
+import { permissionColumns } from "@/components/ui/permission-columns";
 import type { ColumnDef, Row } from "@tanstack/react-table";
 import {
 	Dialog,
@@ -612,8 +613,7 @@ export default () => {
 	}, [user.firmNameMatch]);
 
 	const columns: ColumnDef<RateApprovalData>[] = [
-		...(canStoreAct("pending", "approve")
-			? [
+		...(permissionColumns([
 					{
 						header: "Action",
 						id: "action",
@@ -634,8 +634,7 @@ export default () => {
 							);
 						},
 					},
-				]
-			: []),
+				], "pending", "approve")),
 		{ accessorKey: "date", header: "Timestamp" },
 		{ accessorKey: "indentNo", header: "Indent No." },
 		{ accessorKey: "firmNameMatch", header: "Firm Name" },
@@ -678,8 +677,7 @@ export default () => {
 	];
 
 	const historyColumns: ColumnDef<HistoryData>[] = [
-		...(canStoreAct("history")
-			? [
+		...(permissionColumns([
 					{
 						header: "Action",
 						id: "action",
@@ -701,8 +699,7 @@ export default () => {
 							);
 						},
 					},
-				]
-			: []),
+				], "history", "write")),
 		{ accessorKey: "date", header: "Timestamp" },
 		{ accessorKey: "indentNo", header: "Indent No." },
 		{ accessorKey: "firmNameMatch", header: "Firm Name" },

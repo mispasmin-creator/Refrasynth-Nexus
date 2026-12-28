@@ -24,6 +24,7 @@ import { useEffect, useState } from 'react';
 import { fetchIssueRecords, createIssueRecords, type IssueRecord } from '@/services/issueService';
 import { issuedStockByProduct, stockProductKey } from '@/lib/issueStock';
 import { afterCutoff, fetchOpeningStock } from '@/lib/openingStock';
+import { captureReadScope } from '@/lib/readScope';
 import { fetchInventoryRecords, type InventoryRecord } from '@/services/inventoryService';
 import { fetchMasterOptions, type MasterData } from '@/services/masterService';
 import { fetchStoreInRecords } from '@/services/storeInService';
@@ -38,6 +39,7 @@ export default () => {
     const [availableQtyByProduct, setAvailableQtyByProduct] = useState<Map<string, number>>(new Map());
 
     const fetchData = async () => {
+        const ensureCurrentPage = captureReadScope();
         try {
             setDataLoading(true);
             const [issues, inventory, masterOptions, storeInRecords] = await Promise.all([
@@ -61,6 +63,7 @@ export default () => {
                     latestRecords.push(item);
                 }
             }
+            ensureCurrentPage();
             const opening = await fetchOpeningStock();
             const historyRecords = latestRecords.filter(
                 r => r.actual6 !== '' && r.receivingStatus !== 'Not Received' && afterCutoff(r.actual6, opening.cutoff)

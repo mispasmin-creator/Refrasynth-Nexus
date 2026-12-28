@@ -356,8 +356,9 @@ export default function TatManagementPage() {
 							/>{" "}
 							Refresh
 						</button>
-						{canEdit && (
+						{(
 							<button
+								data-workspace-action="edit" data-workspace-tab="tat"
 								type="button"
 								onClick={handleResetAll}
 								disabled={loading}

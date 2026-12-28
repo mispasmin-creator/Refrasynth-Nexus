@@ -141,7 +141,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({
 	};
 
 	return (
-		<div
+		<div data-workspace-tab={activeTab} data-workspace-default-action="approve"
 			style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 			className="approval-workspace min-w-0 w-full h-full flex flex-col bg-slate-50 p-4 gap-3"
 		>

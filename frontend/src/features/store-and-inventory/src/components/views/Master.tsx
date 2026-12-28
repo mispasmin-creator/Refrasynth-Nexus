@@ -94,6 +94,9 @@ const emptyValues: FormValues = {
 	companyName: "",
 };
 
+const firmLabel = (name: string) => name.trim().replace(/\s+/g, " ");
+const firmKey = (name: string) => firmLabel(name).toLowerCase();
+
 export default () => {
 	const { updateMasterSheet } = useSheets();
 	const [tableData, setTableData] = useState<MasterRecord[]>([]);
@@ -115,7 +118,14 @@ export default () => {
 		[tableData],
 	);
 	const firms = useMemo(
-		() => [...new Set(tableData.map((r) => r.firmName).filter(Boolean))].sort(),
+		() => {
+			const names = new Map<string, string>();
+			for (const record of tableData) {
+				const key = firmKey(record.firmName);
+				if (key && !names.has(key)) names.set(key, firmLabel(record.firmName));
+			}
+			return [...names.values()].sort();
+		},
 		[tableData],
 	);
 	const groups = useMemo(
@@ -128,7 +138,7 @@ export default () => {
 				(r) =>
 					(departmentFilter === "__all__" ||
 						r.department === departmentFilter) &&
-					(firmFilter === "__all__" || r.firmName === firmFilter) &&
+					(firmFilter === "__all__" || firmKey(r.firmName) === firmKey(firmFilter)) &&
 					Object.entries(r).some(
 						([key, value]) =>
 							key !== "id" &&

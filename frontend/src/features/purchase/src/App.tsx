@@ -33,10 +33,9 @@ import { toast } from 'react-toastify';
 import { canAct, canOpenPath, firstAllowedPath, PERMISSIONS } from './utils/access';
 import {
   AUTH_EXPIRED_EVENT,
-  clearSession,
-  fetchCurrentUser,
   getStoredUser,
-  getToken,
+  requestWorkspaceSignIn,
+  logoutWorkspace,
   type AuthUser,
 } from './services/auth';
 
@@ -57,17 +56,16 @@ const FullkittingPage = lazy(() => import('./pages/FullkittingPage').then(module
 const PurchaseReturnPage = lazy(() => import('./pages/PurchaseReturnPage').then(module => ({ default: module.PurchaseReturnPage })));
 const PurchaseReturnApprovalPage = lazy(() => import('./pages/PurchaseReturnApprovalPage').then(module => ({ default: module.PurchaseReturnApprovalPage })));
 const DebitNotePage = lazy(() => import('./pages/DebitNotePage').then(module => ({ default: module.DebitNotePage })));
-const LoginPage = lazy(() => import('./pages/LoginPage').then(module => ({ default: module.LoginPage })));
 
 const FMS_CACHE_STORAGE_KEY = 'refra_fms_client_cache_v3';
-const purchaseDataKey = ['purchase', 'workspace-data'] as const;
+const purchaseScope = (user: AuthUser) => JSON.stringify([user.id, user.role, user.pageAccess, [...user.permissions].sort()]);
 
-function getInitialClientCache(): any {
+function getInitialClientCache(cacheKey: string): any {
   try {
     // Clear deprecated cache keys
     localStorage.removeItem('refra_fms_client_cache_v1');
     localStorage.removeItem('refra_fms_client_cache_v2');
-    const raw = localStorage.getItem(FMS_CACHE_STORAGE_KEY);
+    const raw = localStorage.getItem(cacheKey);
     if (raw) return JSON.parse(raw);
   } catch (err) {
     console.warn('Failed to parse local FMS cache', err);
@@ -79,7 +77,10 @@ const AppContent: React.FC<{ user: AuthUser; onLogout: () => void }> = ({ user, 
   const location = useLocation();
   const navigate = useNavigate();
 
-  const initialCache = useMemo(() => getInitialClientCache(), []);
+  const scope = purchaseScope(user);
+  const cacheStorageKey = `${FMS_CACHE_STORAGE_KEY}:${scope}`;
+  const purchaseDataKey = ['purchase', 'workspace-data', scope, location.pathname] as const;
+  const initialCache = useMemo(() => getInitialClientCache(cacheStorageKey), [cacheStorageKey]);
 
   // Primary Data State (Hydrated immediately from local storage for 0ms initial paint!)
   const [indents, setIndents] = useState<IndentRecord[]>(initialCache?.indents || []);
@@ -113,7 +114,7 @@ const AppContent: React.FC<{ user: AuthUser; onLogout: () => void }> = ({ user, 
   const queryClient = useQueryClient();
   const purchaseData = useQuery({
     queryKey: purchaseDataKey,
-    queryFn: () => apiClient.getAllData(),
+    queryFn: ({ signal }) => apiClient.getAllData(signal),
     staleTime: 30 * 60 * 1000,
     refetchInterval: 30 * 60 * 1000,
     refetchIntervalInBackground: true,
@@ -157,11 +158,11 @@ const AppContent: React.FC<{ user: AuthUser; onLogout: () => void }> = ({ user, 
         setMasterData(data.master);
       }
       try {
-        localStorage.setItem(FMS_CACHE_STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(cacheStorageKey, JSON.stringify(data));
       } catch (e) {
         // ignore localStorage quota warnings
       }
-  }, [purchaseData.data, purchaseData.dataUpdatedAt]);
+  }, [purchaseData.data, purchaseData.dataUpdatedAt, cacheStorageKey]);
 
   const fetchData = async (isManual = false) => {
     if (isManual) setIsRefreshing(true);
@@ -780,45 +781,36 @@ const AppContent: React.FC<{ user: AuthUser; onLogout: () => void }> = ({ user, 
 };
 
 export default function App() {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
-  const [checking, setChecking] = useState(() => Boolean(getToken()));
-  const [notice, setNotice] = useState('');
-
-  // Validate a stored session once on load.
   useEffect(() => {
-    if (!getToken()) return;
-    fetchCurrentUser()
-      .then((current) => {
-        if (current) setUser(current);
-        else { clearSession(); setUser(null); }
-      })
-      .catch(() => { /* server unreachable: keep the stored session, requests will retry */ })
-      .finally(() => setChecking(false));
+    const syncPermissions = () => {
+      const current = getStoredUser();
+      setUser(current ? {...current} : null);
+    };
+    window.addEventListener('workspace:permissions-updated', syncPermissions);
+    return () => window.removeEventListener('workspace:permissions-updated', syncPermissions);
   }, []);
+  // The workspace owns sign-in and session validation for embedded modules.
+  useEffect(() => {
+    if (!user) requestWorkspaceSignIn();
+  }, [user]);
 
   // Any 401 from the API (expired token, deactivated user) sends the person back to Login.
   useEffect(() => {
     const expired = () => {
-      clearSession();
+      queryClient.clear();
       setUser(null);
-      setNotice('Your session expired. Please sign in again.');
     };
     window.addEventListener(AUTH_EXPIRED_EVENT, expired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, expired);
-  }, []);
+  }, [queryClient]);
 
-  const handleLogout = () => {
-    clearSession();
-    setNotice('');
-    setUser(null);
-  };
-
-  if (checking) return <div className="loading-layout" role="status" aria-label="Loading workspace session" />;
-  if (!user) return <LoginPage notice={notice} onLoggedIn={(loggedIn) => { setNotice(''); setUser(loggedIn); }} />;
+  if (!user) return <div className="loading-layout" role="status" aria-label="Returning to workspace sign-in" />;
 
   return (
     <HashRouter>
-      <AppContent user={user} onLogout={handleLogout} />
+      <AppContent key={purchaseScope(user)} user={user} onLogout={logoutWorkspace} />
     </HashRouter>
   );
 }

@@ -5,11 +5,16 @@ export function startSessionMonitor({request, state, update, expired, target = w
  function stop() {
   stopped = true;
   target.clearTimeout(timer);
-  target.removeEventListener('focus', verify);
+  target.removeEventListener('focus', focused);
   target.removeEventListener('pagehide', stop);
   doc.removeEventListener('visibilitychange', visible);
  }
  function visible() {if (!doc.hidden) verify();}
+ function focused() {
+  // Moving between the shell and its module frames is ordinary navigation.
+  // Visibility changes and the existing timer still verify the session.
+  if (doc.activeElement?.tagName !== 'IFRAME') verify();
+ }
  function verify() {
   if (stopped || doc.hidden) return flight;
   if (flight) return flight;
@@ -37,7 +42,7 @@ export function startSessionMonitor({request, state, update, expired, target = w
   })();
   return flight;
  }
- target.addEventListener('focus', verify);
+ target.addEventListener('focus', focused);
  target.addEventListener('pagehide', stop, {once: true});
  doc.addEventListener('visibilitychange', visible);
  timer = target.setTimeout(verify, interval);

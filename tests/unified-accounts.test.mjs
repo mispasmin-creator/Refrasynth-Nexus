@@ -15,6 +15,40 @@ import {redisFixture} from './session-fixture.mjs'
 const adminID='00000000-0000-4000-8000-000000000001'
 const userID='00000000-0000-4000-8000-000000000002'
 
+test('account reads share only concurrent requests and retry after failure',async()=>{
+ const source=readFileSync(new URL('../frontend/src/workspace/shared/account.js',import.meta.url),'utf8').split('export const state =')[0].replace('export function request','function request');
+ let calls=0,complete;
+ const context={sessionStorage:{getItem:()=>null},window:{},fetch:()=>{calls++;return new Promise(resolve=>{complete=resolve;});}};
+ runInNewContext(source+'\nglobalThis.request = request;',context);
+ for(const action of ['check','state']){
+  const first=context.request(action),second=context.request(action);
+  assert.equal(first,second);
+  complete({status:200,ok:true,headers:{get:()=> 'application/json'},json:async()=>({id:'admin'})});
+  await first;
+  const failed=context.request(action);
+  assert.notEqual(failed,first);
+  complete({status:503,ok:false,headers:{get:()=> 'application/json'},json:async()=>({error:'unavailable'})});
+  await assert.rejects(failed,/unavailable/);
+  const retry=context.request(action);
+  complete({status:200,ok:true,headers:{get:()=> 'application/json'},json:async()=>({id:'admin'})});
+  await retry;
+ }
+ assert.equal(calls,6);
+});
+
+test('version lookup matches snapshots and detects external permission changes',async()=>{
+ const f=fixture();
+ for(const id of [adminID,userID]){
+  const actor=await f.unified.getAccount(id);
+  const before=await f.unified.version(actor);
+  assert.equal(before,(await f.unified.snapshot(actor)).version);
+  f.grant(userID,'store/inventory','write');
+  const fresh=await f.unified.getAccount(id);
+  assert.notEqual(await f.unified.version(fresh),before);
+  assert.equal(await f.unified.version(fresh),(await f.unified.snapshot(fresh)).version);
+ }
+});
+
 test('rapid extension clicks share one request and unlock after success or failure',async()=>{
  const source=readFileSync(new URL('../frontend/src/workspace/shared/account.js',import.meta.url),'utf8').split('export const state =')[0].replace('export function request','function request')
  let calls=0,complete

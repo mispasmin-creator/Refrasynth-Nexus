@@ -212,7 +212,7 @@ export const MismatchPage: React.FC<MismatchPageProps> = ({
 	const selectedRow = rows.find((row) => row.liftNumber === selectedLift);
 
 	return (
-		<div className="w-full min-w-0 bg-white p-3 space-y-3 [font-family:Calibri,sans-serif]">
+		<div data-workspace-tab={tab} className="w-full min-w-0 bg-white p-3 space-y-3 [font-family:Calibri,sans-serif]">
 			<section className="bg-white border border-slate-200 rounded-xl p-3">
 				<div className="flex flex-wrap items-center justify-between gap-4">
 					<div className="flex items-center gap-3">

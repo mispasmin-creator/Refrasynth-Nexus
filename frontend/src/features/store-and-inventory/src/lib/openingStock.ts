@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { stockProductKey } from '@/lib/issueStock';
+import { captureReadScope } from './readScope';
 
 export type OpeningItem = {
     itemName: string;
@@ -18,12 +19,15 @@ export type OpeningStock = {
 
 // Physical-count stock (opening_stock table). Only rows matched to a master item are used.
 export async function fetchOpeningStock(): Promise<OpeningStock> {
+    const ensureCurrentPage = captureReadScope();
     const items = new Map<string, OpeningItem>();
     let cutoff: Date | null = null;
     for (let offset = 0; ; offset += 1000) {
+        ensureCurrentPage();
         const { data, error } = await supabase.from('opening_stock')
             .select('item_name, uom, loc, group_master, group_head, qty, created_at, matched')
             .eq('matched', true).order('id').range(offset, offset + 999);
+        ensureCurrentPage();
         if (error) throw error;
         for (const r of data || []) {
             const key = stockProductKey(r.item_name || '');

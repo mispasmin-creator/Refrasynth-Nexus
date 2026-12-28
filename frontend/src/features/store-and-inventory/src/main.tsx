@@ -47,7 +47,6 @@ import {
 import type { UserPermissions } from './types/sheets';
 import Loading from './components/views/Loading';
 
-const Login = lazy(() => import('./components/views/Login'));
 const CreateIndent = lazy(() => import('./components/views/CreateIndent'));
 const Dashboard = lazy(() => import('./components/views/Dashboard'));
 const ApproveIndent = lazy(() => import('@/components/views/ApproveIndent'));
@@ -88,8 +87,8 @@ const IndentTrackerDashboard = lazy(() => import('./components/views/IndentTrack
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
     const { loggedIn, loading } = useAuth();
-    if (loading) return <Loading />;
-    return loggedIn ? children : <Navigate to="/login" />;
+    if (loading || !loggedIn) return <Loading />;
+    return children;
 }
 
 function GatedRoute({
@@ -917,7 +916,6 @@ if (rootElement) {
                     <Suspense fallback={<Loading />}>
 
                     <Routes>
-                        <Route path="/login" element={<Login />} />
                         <Route
                             path="/"
                             element={

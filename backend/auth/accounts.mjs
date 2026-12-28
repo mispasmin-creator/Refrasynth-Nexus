@@ -167,7 +167,7 @@ export function accountsApi(
 				get ||
 					(req.method === "POST" &&
 						(requestPolicy ? requestPolicy.allowsRequest(req) : req.headers.origin === "http://" + req.headers.host) &&
-						req.headers["content-type"] === "application/json"),
+						req.headers["content-type"]?.split(';')[0].trim().toLowerCase() === "application/json"),
 			);
 			// Serverless runtimes may supply an already parsed request body.
 			let raw = "";
@@ -205,7 +205,7 @@ export function accountsApi(
 				});
 			}
 			if (action === "check" && get)
-				return send(res, { id: actor?.id, version: unifiedAuth && actor ? (await unifiedAuth.snapshot(actor)).version : state.version, impersonation: actor?.impersonation });
+				return send(res, { id: actor?.id, version: unifiedAuth && actor ? (unifiedAuth.version ? await unifiedAuth.version(actor) : (await unifiedAuth.snapshot(actor)).version) : state.version, impersonation: actor?.impersonation });
 			if (action === "orders-master") {
 				required(get, "Method not allowed.", 405);
 				required(actor, "Sign in again.", 401);
@@ -267,8 +267,9 @@ export function accountsApi(
 					allowed(catalog.store || [], "store", actor).some(
 						(item) => item.path === page,
 					),
+					"You do not have access to this Store page.",
 				);
-				required(canReadStoreTable(page, table, query));
+				required(canReadStoreTable(page, table, query), "This table or query is not available on this Store page.");
 				required(
 					(actor.uiPreview && actor.systemAdmin) ||
 						actor.businessDataAllowed !== false,

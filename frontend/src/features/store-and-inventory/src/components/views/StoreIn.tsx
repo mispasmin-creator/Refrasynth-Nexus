@@ -1,3 +1,4 @@
+import { permissionColumns } from "@/components/ui/permission-columns";
 import {
 	flexRender,
 	getCoreRowModel,
@@ -56,7 +57,7 @@ import {
 } from "../ui/select";
 import { Input } from "../ui/input";
 
-import { canStoreAct, useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { departmentMatches } from "@/lib/access";
 
 import { formatDateTime, parseCustomDate } from "@/lib/utils";
@@ -514,8 +515,7 @@ export default function HODCheck() {
 	};
 
 	const columns: ColumnDef<RecieveItemsData>[] = [
-		...(canStoreAct("pending", "approve")
-			? [
+		...(permissionColumns([
 					{
 						header: "Action",
 						cell: ({ row }: { row: Row<RecieveItemsData> }) => (
@@ -529,8 +529,7 @@ export default function HODCheck() {
 							</DialogTrigger>
 						),
 					},
-				]
-			: []),
+				], "pending", "approve")),
 		{
 			accessorKey: "timestamp",
 			header: "Timestamp",
@@ -995,7 +994,7 @@ export default function HODCheck() {
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	};
 	return (
-		<div className="hod-page w-full min-w-0 space-y-3 p-3 text-[var(--theme-text,#10243E)]">
+		<div data-workspace-tab={tab} className="hod-page w-full min-w-0 space-y-3 p-3 text-[var(--theme-text,#10243E)]">
 			<style>{`
             .hod-page button:not(:disabled),.hod-dialog button:not(:disabled),.hod-page a,.hod-page select,.hod-dialog [role=combobox],.hod-dialog input[type=file]{cursor:pointer!important}
             .hod-page button:disabled,.hod-dialog button:disabled{cursor:not-allowed!important;opacity:.55}

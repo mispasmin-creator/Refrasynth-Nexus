@@ -444,7 +444,7 @@ export default function DispatchPlanningPage() {
 	};
 
 	return (
-    <div className="h-full min-w-0 flex flex-col space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div data-workspace-tab={statusTab} className="h-full min-w-0 flex flex-col space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			{/* ── Sticky Page Header + Alerts + Filters (stays fixed like Navbar) ── */}
 			<div className="shrink-0 space-y-3">
 				{/* ── Header ───────────────────────────────────────────────────── */}

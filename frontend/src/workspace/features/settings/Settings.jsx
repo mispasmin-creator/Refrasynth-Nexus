@@ -379,7 +379,7 @@ dialog[data-rfs-admin-modal] .rfs-wizard-content {overflow-anchor:none!important
 }
 #workspace-toolbar[data-rfs-session-toolbar] > .search input {width:100%!important;min-width:0!important}
 #workspace-toolbar[data-rfs-session-toolbar] > label {display:none!important}
-#workspace-toolbar[data-rfs-session-toolbar] > #toggle {height:34px!important;min-height:34px!important;width:34px!important;border-radius:11px!important;flex:none!important;display:inline-flex;align-items:center;justify-content:center}
+#workspace-toolbar[data-rfs-session-toolbar] > #toggle {height:34px!important;min-height:34px!important;width:34px!important;border-radius:11px!important;flex:none!important;align-items:center;justify-content:center}
 #workspace-toolbar[data-rfs-session-toolbar] > .search {height:34px!important;box-sizing:border-box}
 #workspace-toolbar[data-rfs-session-toolbar] #identity {min-width:0;max-width:none;white-space:nowrap}
 #workspace-toolbar[data-rfs-session-toolbar] > #logout[hidden] {display:none!important}

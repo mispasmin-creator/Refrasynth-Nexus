@@ -1,3 +1,4 @@
+import { permissionColumns } from "@/components/ui/permission-columns";
 import {
 	flexRender,
 	getCoreRowModel,
@@ -1552,8 +1553,7 @@ export default function GetPurchase() {
 
 	// ── Pending table columns ───────────────────────────────────────────
 	const pendingColumns: ColumnDef<GetPurchaseData>[] = [
-		...(canUpdateReceipt
-			? [
+		...(permissionColumns([
 					{
 						header: "Action",
 						cell: ({ row }: { row: Row<GetPurchaseData> }) => (
@@ -1572,8 +1572,7 @@ export default function GetPurchase() {
 							</DialogTrigger>
 						),
 					},
-				]
-			: []),
+				], "pending", "write")),
 		{
 			accessorKey: "timestamp",
 			header: "Timestamp",
@@ -1655,8 +1654,7 @@ export default function GetPurchase() {
 
 	// ── History table columns ───────────────────────────────────────────
 	const historyColumns: ColumnDef<HistoryData>[] = [
-		...(canEditHistory
-			? [
+		...(permissionColumns([
 					{
 						id: "edit",
 						header: "Edit",
@@ -1674,8 +1672,7 @@ export default function GetPurchase() {
 							</button>
 						),
 					},
-				]
-			: []),
+				], "history", "write")),
 		{
 			accessorKey: "timestamp",
 			header: "Timestamp",
@@ -1745,8 +1742,7 @@ export default function GetPurchase() {
 
 	// ── StoreIn pending columns ──────────────────────────────────────────
 	const siPendingColumns: ColumnDef<SIPendingData>[] = [
-		...(canUpdateReceipt
-			? [
+		...(permissionColumns([
 					{
 						header: "Action",
 						cell: ({ row }: { row: Row<SIPendingData> }) => (
@@ -1762,8 +1758,7 @@ export default function GetPurchase() {
 							</Button>
 						),
 					},
-				]
-			: []),
+				], "pending", "write")),
 		{
 			accessorKey: "timestamp",
 			header: "Timestamp",
@@ -2352,7 +2347,7 @@ export default function GetPurchase() {
 		setStatusFilter(v);
 	};
 	return (
-		<div className="lift-page w-full min-w-0 space-y-3 p-3 text-[var(--theme-text,#10243E)]">
+		<div data-workspace-tab={tab} className="lift-page w-full min-w-0 space-y-3 p-3 text-[var(--theme-text,#10243E)]">
 			<style>{`
             .lift-page button:not(:disabled),.lift-dialog button:not(:disabled),.lift-page a,.lift-page select,.lift-dialog [role=combobox],.lift-dialog input[type=file]{cursor:pointer!important}
             .lift-page button:disabled,.lift-dialog button:disabled{cursor:not-allowed!important;opacity:.55}

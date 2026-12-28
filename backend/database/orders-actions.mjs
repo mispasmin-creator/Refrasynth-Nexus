@@ -49,12 +49,27 @@ export async function authorizeOrdersSheet(catalog,actor,input,change,client){
 
 export async function ordersAction(catalog,actor,input,source,{clientFactory=createClient}={}){
  const client=clientFactory(source.base.origin,source.key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(url,init)=>{const u=new URL(url);return source.request(u.pathname+u.search,init)}}})
- if(input.path==='/api/workspace-sheet'&&input.method==='POST'){
+ if(['/api/workspace-sheet','/api/workspace-sheet-batch'].includes(input.path)&&input.method==='POST'){
   const payload=input.payload
-  if(!payload||!['insert','update','delete'].includes(payload.action))reject('Unknown Orders action.',400)
+  const batch=input.path==='/api/workspace-sheet-batch'
+  const requests=batch?payload?.requests:[payload]
+  if(!Array.isArray(requests)||!requests.length||requests.length>50||requests.some(item=>!item||!['insert','update','delete'].includes(item.action)))reject('Unknown Orders action.',400)
+  if(batch&&typeof payload.stopOnError!=='boolean')reject('Invalid Orders batch.',400)
   if(!rules[input.page])reject('This page cannot change Orders records.')
   const {createOrdersSheetAdapter}=await businessModule('../../frontend/src/features/order-to-collection/src/services/supabaseSheets.js')
   const adapter=createOrdersSheetAdapter(client,change=>authorizeOrdersSheet(catalog,actor,input,change,client))
+  if(batch){
+   await adapter.prepareBatch(requests)
+   const results=[]
+   // Preserve per-row authorization, ordering and the existing partial-save contract.
+   for(const item of requests){
+    const result=await adapter.sheetRequest(item)
+    results.push(result)
+    if(!result.success&&payload.stopOnError)break
+   }
+   // A successful envelope also invalidates caches after any partially saved batch.
+   return jsonResult({success:true,results})
+  }
   const result=await adapter.sheetRequest(payload)
   return jsonResult(result,result.success?200:result.status>=400&&result.status<=599?result.status:400)
  }

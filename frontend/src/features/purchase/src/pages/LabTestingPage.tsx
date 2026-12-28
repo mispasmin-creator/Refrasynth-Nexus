@@ -215,7 +215,7 @@ export const LabTestingPage: React.FC<LabTestingPageProps> = ({
 		"w-full h-[34px] px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg tabular-nums text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all";
 
 	return (
-		<div
+		<div data-workspace-tab={activeTab}
 			className="flex flex-col bg-slate-50 p-3 gap-3"
 			style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 		>

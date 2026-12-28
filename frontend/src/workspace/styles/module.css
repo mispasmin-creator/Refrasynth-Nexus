@@ -4,6 +4,7 @@
 @import url("./skeleton.css") screen;
 @import url("./toaster.css") screen;
 @import url("./liquid-glass.css") screen;
+@import url("./compatibility.css") screen;
 @media screen {
  html:root[data-system="store"] {--accent: var(--theme-highlight); --accent-foreground: var(--theme-text);}
  html:root {
@@ -774,3 +775,9 @@
 	}
 }
 
+/* aria-disabled keeps restricted controls focusable so attempts can be explained. */
+[data-workspace-restricted] {
+ opacity: .5 !important;
+ cursor: not-allowed !important;
+ pointer-events: auto !important;
+}

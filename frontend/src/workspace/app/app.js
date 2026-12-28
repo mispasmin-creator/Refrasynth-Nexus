@@ -9,6 +9,7 @@ import { installValidation } from "../shared/validation.js";
 installValidation(document);
 import { state, request } from "../shared/account.js";
 import { allowed, session, visiblePages } from "../shared/access.js";
+import { canAct, installActionPermissions } from "../shared/action-permissions.js";
 import {
 	renderAdmin,
 	setupUserViewToolbar,
@@ -290,6 +291,7 @@ function visit(key) {
 			: allowed(catalog[p.m], p.m, active).map((page) => page.path);
 	const context = {
 		...session(groups[p.m], active, p.m),
+		actionPermissions: { canAct, installActionPermissions },
 		module: p.m,
 		liveStore: state.liveStore,
 		liveBusiness: Boolean(

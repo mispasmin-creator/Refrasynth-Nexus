@@ -4,7 +4,8 @@ import {
 } from './mockData';
 
 import { supabase, supabaseConfigured, readSheet, sheetRequest } from './supabaseSheets';
-import { inWorkspace, ORDERS_READ_ONLY, readWorkspaceOrders, writeWorkspaceOrders } from './workspaceData';
+import { inWorkspace, ORDERS_READ_ONLY, readWorkspaceOrders, writeWorkspaceOrders, writeWorkspaceOrdersBatch } from './workspaceData';
+import { createQueryReads } from '../../../../workspace/shared/query-reads.js';
 
 const FORCE_MOCK = !inWorkspace && (import.meta.env.VITE_USE_MOCK === 'true' || !supabaseConfigured);
 const STORAGE_BUCKET = 'All Files';
@@ -17,25 +18,15 @@ const STORAGE_BUCKET = 'All Files';
 // (not just the resolved value) means simultaneous callers share one network
 // request instead of firing two, and a short TTL keeps data from going stale.
 const READ_CACHE_TTL_MS = 15000;
-const readCache = new Map();
+const readCache = createQueryReads({ ttl: READ_CACHE_TTL_MS });
 window.addEventListener('workspace:refresh-data', () => readCache.clear());
+window.addEventListener('workspace:permissions-updated', () => readCache.clear());
 
 function cachedRead(key, fetcher) {
-  const cached = readCache.get(key);
-  if (cached && Date.now() - cached.time < READ_CACHE_TTL_MS) {
-    return cached.promise;
-  }
-  const promise = fetcher()
-    .then((result) => {
-      if (!result || result.success === false) readCache.delete(key);
-      return result;
-    })
-    .catch((err) => {
-      readCache.delete(key);
-      throw err;
-    });
-  readCache.set(key, { promise, time: Date.now() });
-  return promise;
+  // A reused iframe changes routes without recreating this module. Never reuse
+  // a response authorized for a different page (or skip that page's server check).
+  if (inWorkspace) key = `${location.hash.split('?')[0]}:${key}`;
+  return readCache.read([key], fetcher);
 }
 
 /**
@@ -220,6 +211,29 @@ async function sendToAppsScript(payload) {
   return sheetRequest(payload);
 }
 
+async function insertSheetRows(sheetName, rows) {
+  for (let offset = 0; offset < rows.length; offset += 50) {
+    const requests = rows.slice(offset, offset + 50).map(row => ({
+      action: 'insert', sheetName, rowDataObj: JSON.stringify(row),
+    }));
+    if (inWorkspace) {
+      try {
+        const results = await writeWorkspaceOrdersBatch(requests, true);
+        const failed = Array.isArray(results) ? results.find(result => result?.success !== true) : undefined;
+        if (!Array.isArray(results) || results.length !== requests.length || results.some(result => result?.success !== true)) return { success: false, error: failed?.error || `Failed to insert row into ${sheetName}` };
+      } catch (error) {
+        return { success: false, error: error.message };
+      } finally { readCache.clear(); }
+    } else {
+      for (const request of requests) {
+        const result = await sendToAppsScript(request);
+        if (!result?.success) return { success: false, error: result?.error || `Failed to insert row into ${sheetName}` };
+      }
+    }
+  }
+  return { success: true, message: `Successfully inserted ${rows.length} rows into ${sheetName}` };
+}
+
 // Admin credentials are kept only for this browser tab (sessionStorage) and are
 // re-sent to the secured user-management functions; passwords are never readable.
 const ADMIN_CREDS_KEY = 'o2c_admin_session';
@@ -353,48 +367,6 @@ export const api = {
     return { success: true, message: 'User deleted successfully!' };
   },
 
-  // -------------------------------------------------------------
-  // AUTHENTICATION (checked in the database; password hashes never leave it)
-  // -------------------------------------------------------------
-  async login(username, password) {
-    const cleanUser = (username || '').trim();
-    const cleanPass = (password || '').trim();
-
-    if (!supabase) {
-      return { success: false, message: 'Server is not configured. Please contact the administrator.' };
-    }
-
-    const res = await callRpc('app_login', { p_username: cleanUser, p_password: cleanPass });
-    if (!res.success) {
-      return { success: false, message: 'Could not reach the server. Please check your connection and try again.' };
-    }
-
-    const found = res.data;
-    if (!found) {
-      return { success: false, message: 'Invalid Username or Password.' };
-    }
-
-    if (found.role === 'Admin') {
-      try {
-        sessionStorage.setItem(ADMIN_CREDS_KEY, JSON.stringify({ u: cleanUser, p: cleanPass }));
-      } catch { /* sessionStorage unavailable — admin user management will ask to re-login */ }
-    } else {
-      try { sessionStorage.removeItem(ADMIN_CREDS_KEY); } catch { /* ignore */ }
-    }
-
-    return {
-      success: true,
-      message: 'Login successful',
-      user: {
-        username: found.username,
-        name: found.username,
-        role: found.role,
-        firmAccess: found.firm_access,
-        pagePermissions: found.page_permissions,
-        token: 'token_' + Date.now(),
-      },
-    };
-  },
 
   // -------------------------------------------------------------
   // MASTER DATA (dropdown options + party directory)
@@ -1042,34 +1014,14 @@ export const api = {
 
   async insertFullKittingRows(rows) {
     if (!FORCE_MOCK) {
-      for (const rowObj of rows) {
-        const res = await sendToAppsScript({
-          action: 'insert',
-          sheetName: 'Full Kitting',
-          rowDataObj: JSON.stringify(rowObj),
-        });
-        if (!res || !res.success) {
-          return { success: false, error: res?.error || 'Failed to insert row into Full Kitting' };
-        }
-      }
-      return { success: true, message: `Successfully inserted ${rows.length} rows into Full Kitting` };
+      return insertSheetRows('Full Kitting', rows);
     }
     return { success: true, message: 'Inserted into mock' };
   },
 
   async insertLogisticsRows(rows) {
     if (!FORCE_MOCK) {
-      for (const rowObj of rows) {
-        const res = await sendToAppsScript({
-          action: 'insert',
-          sheetName: 'Billing',
-          rowDataObj: JSON.stringify(rowObj),
-        });
-        if (!res || !res.success) {
-          return { success: false, error: res?.error || 'Failed to insert row into Billing' };
-        }
-      }
-      return { success: true, message: `Successfully inserted ${rows.length} rows into Billing` };
+      return insertSheetRows('Billing', rows);
     }
     return { success: true, message: 'Inserted into mock' };
   },
@@ -1155,17 +1107,7 @@ export const api = {
 
   async insertDispatchRows(rows) {
     if (!FORCE_MOCK) {
-      for (const rowObj of rows) {
-        const res = await sendToAppsScript({
-          action: 'insert',
-          sheetName: 'Dispatch',
-          rowDataObj: JSON.stringify(rowObj),
-        });
-        if (!res || !res.success) {
-          return { success: false, error: res?.error || 'Failed to insert row into Dispatch' };
-        }
-      }
-      return { success: true, message: `Successfully inserted ${rows.length} rows into Dispatch` };
+      return insertSheetRows('Dispatch', rows);
     }
     return { success: true, message: 'Inserted into mock' };
   },
@@ -1240,17 +1182,7 @@ export const api = {
 
   async insertOrderCancelRows(rows) {
     if (!FORCE_MOCK) {
-      for (const rowObj of rows) {
-        const res = await sendToAppsScript({
-          action: 'insert',
-          sheetName: 'Order Cancel',
-          rowDataObj: JSON.stringify(rowObj),
-        });
-        if (!res || !res.success) {
-          return { success: false, error: res?.error || 'Failed to insert row into Order Cancel' };
-        }
-      }
-      return { success: true, message: `Successfully inserted ${rows.length} rows into Order Cancel` };
+      return insertSheetRows('Order Cancel', rows);
     }
     return { success: true, message: 'Inserted into mock' };
   },
@@ -1365,17 +1297,7 @@ export const api = {
 
   async insertMaterialReturnRows(rows) {
     if (!FORCE_MOCK) {
-      for (const rowObj of rows) {
-        const res = await sendToAppsScript({
-          action: 'insert',
-          sheetName: 'Material Return',
-          rowDataObj: JSON.stringify(rowObj),
-        });
-        if (!res || !res.success) {
-          return { success: false, error: res?.error || 'Failed to insert row into Material Return' };
-        }
-      }
-      return { success: true, message: `Successfully inserted ${rows.length} rows into Material Return` };
+      return insertSheetRows('Material Return', rows);
     }
     return { success: true, message: 'Inserted into mock' };
   },

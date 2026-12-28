@@ -14,6 +14,39 @@ export const supabase = supabaseConfigured ? createClient(SUPABASE_URL, SUPABASE
 
 // Reuse the original sheet/column conversion on the authenticated backend.
 export function createOrdersSheetAdapter(supabase, authorize = async () => {}) {
+const preparedLinks = new Map();
+const linkKey = (table, column, value) => JSON.stringify([table, column, String(value).trim()]);
+function invalidateLinks(table) {
+  for (const [key, entry] of preparedLinks) if (entry.table === table) preparedLinks.delete(key);
+}
+
+async function prepareBatch(requests) {
+  const groups = new Map();
+  for (const payload of requests) {
+    const spec = SHEETS[payload.sheetName || payload.sheet];
+    if (!spec || !['insert', 'update'].includes(payload.action) || !payload.rowDataObj) continue;
+    let obj;
+    try { obj = parseObj(payload.rowDataObj); } catch { continue; }
+    const lookup = fieldLookup(spec);
+    for (const [key, value] of Object.entries(obj)) {
+      const field = lookup[norm(key)];
+      if (!field?.virtual || !field.link || !String(value ?? '').trim()) continue;
+      const [table, column] = field.link === 'order' ? ['orders', 'do_number'] : ['dispatches', 'd_number'];
+      const groupKey = JSON.stringify([table, column]);
+      if (!groups.has(groupKey)) groups.set(groupKey, { table, column, values: new Set() });
+      groups.get(groupKey).values.add(String(value).trim());
+    }
+  }
+  await Promise.all([...groups.values()].map(async ({ table, column, values }) => {
+    try {
+      const { data, error } = await supabase.from(table).select(`id,${column}`).in(column, [...values]);
+      // Fall back to the original per-row lookup if prefetching fails.
+      if (error) return;
+      for (const value of values) preparedLinks.set(linkKey(table, column, value), { table, id: null });
+      for (const row of data || []) preparedLinks.set(linkKey(table, column, row[column]), { table, id: row.id });
+    } catch { /* Individual requests retain the original error behavior. */ }
+  }));
+}
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -376,6 +409,8 @@ function convert(type, v) {
 }
 
 async function lookupId(table, column, value) {
+  const prepared = preparedLinks.get(linkKey(table, column, value));
+  if (prepared) return prepared.id;
   const { data, error } = await supabase.from(table).select('id').eq(column, String(value).trim()).limit(1);
   if (error) throw error;
   return data && data[0] ? data[0].id : null;
@@ -457,6 +492,7 @@ async function sheetRequest(payload) {
       const row = spec.json ? { data: bag } : { ...cols, ...(Object.keys(bag).length ? { extra: bag } : {}) };
       const { error } = await supabase.from(spec.table).insert(row);
       if (error) return { success: false, error: error.message };
+      invalidateLinks(spec.table);
       return { success: true, message: 'Inserted' };
     }
 
@@ -493,6 +529,7 @@ async function sheetRequest(payload) {
       if (Object.keys(patch).length === 0) return { success: true, message: 'Nothing to update' };
       const { error } = await supabase.from(spec.table).update(patch).eq('id', target.id);
       if (error) return { success: false, error: error.message };
+      invalidateLinks(spec.table);
       return { success: true, message: 'Updated' };
     }
 
@@ -502,6 +539,7 @@ async function sheetRequest(payload) {
       await authorize({table:spec.table,action:'delete',cols:{},bag:{},target});
       const { error } = await supabase.from(spec.table).delete().eq('id', target.id);
       if (error) return { success: false, error: error.message };
+      invalidateLinks(spec.table);
       return { success: true, message: 'Deleted' };
     }
 
@@ -512,7 +550,7 @@ async function sheetRequest(payload) {
   }
 }
 
-return {readSheet,sheetRequest};
+return {readSheet,sheetRequest,prepareBatch};
 }
 
 export const {readSheet,sheetRequest} = createOrdersSheetAdapter(supabase);

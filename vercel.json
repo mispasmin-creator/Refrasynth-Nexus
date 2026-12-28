@@ -11,6 +11,8 @@
     }
   },
   "routes": [
+    { "src": "/assets/refrasynth-logo\\.png", "headers": { "Cache-Control": "public, max-age=0, must-revalidate", "X-Content-Type-Options": "nosniff" }, "continue": true },
+    { "src": "/assets/refrasynth-logo\\.png", "dest": "/assets/refrasynth-logo.png" },
     { "src": "/(.*)", "dest": "/api/index.mjs" }
   ]
 }

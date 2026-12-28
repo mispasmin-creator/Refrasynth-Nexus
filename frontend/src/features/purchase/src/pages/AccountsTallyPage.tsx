@@ -658,7 +658,7 @@ export const AccountsTallyPage: React.FC<AccountsTallyPageProps> = ({
 	};
 
 	return (
-		<div className="accounts-audit-page h-full overflow-auto">
+		<div data-workspace-tab={activeTab} className="accounts-audit-page h-full overflow-auto">
 			<style>{`
         .accounts-audit-page { background:var(--theme-canvas); padding:12px; color:var(--theme-text); }
         .accounts-audit-page *, .accounts-audit-page *::before, .accounts-audit-page *::after { box-sizing:border-box; }

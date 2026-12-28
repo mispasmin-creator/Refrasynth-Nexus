@@ -76,7 +76,7 @@ export const PurchaseReturnApprovalPage: React.FC<{
 		"Created",
 	];
 	return (
-		<div
+		<div data-workspace-tab={tab} data-workspace-default-action="approve"
 			className="purchase-return-approval min-h-full min-w-0 bg-white p-3 flex flex-col gap-3"
 			style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 		>

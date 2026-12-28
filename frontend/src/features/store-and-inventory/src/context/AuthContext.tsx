@@ -1,11 +1,10 @@
 import { Toaster } from '@/components/ui/sonner';
 import type { UserPermissions } from '@/types/sheets';
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { authenticateUser, getUserByUsername } from '@/services/userService';
+import { logoutWorkspace, requestWorkspaceSignIn } from '../../../../workspace/shared/workspace-auth.js';
 
 interface AuthState {
     loggedIn: boolean;
-    login: (username: string, password: string) => Promise<boolean>;
     logout: () => void;
     loading: boolean;
     user: UserPermissions;
@@ -24,39 +23,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [userPermissions, setUserPermissions] = useState<UserPermissions | null>(null);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => { setUserPermissions((window as any).workspaceUser); setLoggedIn(true); setLoading(false) }, []);
-
-    async function login(username: string, password: string) {
-        try {
-            const user = await authenticateUser(username, password);
-            if (!user) {
-                return false;
-            }
-
-            localStorage.setItem('auth', JSON.stringify({ username }));
-            setUserPermissions(user);
-            setLoggedIn(true);
-            return true;
-        } catch (error) {
-            console.error('Error during login:', error);
-            return false;
-        }
-    }
-
-    function logout() {
-        localStorage.removeItem('auth');
-        setLoggedIn(false);
-        setUserPermissions(null);
-    }
+    useEffect(() => {
+        const syncPermissions = () => {
+            const current=(window as any).workspaceUser;
+            setUserPermissions(current ? {...current} : null);
+            setLoggedIn(Boolean(current)); setLoading(false);
+            if (!current) requestWorkspaceSignIn();
+        };
+        syncPermissions();
+        window.addEventListener('workspace:permissions-updated', syncPermissions);
+        return () => window.removeEventListener('workspace:permissions-updated', syncPermissions);
+    }, []);
 
     // Create a default user object to prevent undefined errors
     const defaultUser: UserPermissions = userPermissions || {} as UserPermissions;
 
     return (
         <AuthContext.Provider value={{
-            login,
             loggedIn,
-            logout,
+            logout: logoutWorkspace,
             user: defaultUser,
             loading
         }}>

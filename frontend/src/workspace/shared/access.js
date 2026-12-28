@@ -1,3 +1,5 @@
+import {storeReadTables} from './data-access.js'
+
 export function permissionGrants(account,key,tab){
  const rights=account.rights||{}
  if(Object.hasOwn(rights,key))return rights[key]
@@ -33,13 +35,13 @@ export function session(pages,account,module){
   if(account.admin||grants.includes('write'))return permissions
   return grants.includes('approve')?permissions.filter(name=>/approv/i.test(name)):[]
  }):undefined
- const moduleAccess=module==='store'||module==='orders'?Object.fromEntries(pages.flatMap(page=>{
+ const moduleAccess=Object.fromEntries(pages.flatMap(page=>{
   const key=module+page.path
   return [key,...(page.tabs||[]).map(tab=>key+'#'+tab.id)].map(scope=>[
-   scope,account.admin||account.uiPreview?['write','approve']:permissionGrants(account,scope,page.tabs?.find(tab=>scope===key+'#'+tab.id))
+   scope,account.admin||account.uiPreview?['read','write','approve','delete','export','mis']:permissionGrants(account,scope,page.tabs?.find(tab=>scope===key+'#'+tab.id))
   ])
- })):undefined
- return {pages,moduleAccess,storeAccess:module==='store'?moduleAccess:undefined,user:{id:account.id,name:account.name,username:account.username||account.name,
+ }))
+ return {pages:module==='store'?pages.map(page=>({...page,readTables:storeReadTables(page.path)})):pages,moduleAccess,storeAccess:module==='store'?moduleAccess:undefined,user:{id:account.id,name:account.name,username:account.username||account.name,
  role:actionPermissions?.length?'Operator':'Viewer',pageAccess:actionPermissions?.length?'Custom Access':'View Only',
  actionPermissions,
  ...(module==='store'?{firmNameMatch:account.accountSource&&!account.uiPreview?account.firm:'ALL'}:{}),

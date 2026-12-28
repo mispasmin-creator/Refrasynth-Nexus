@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { captureReadScope } from '@/lib/readScope';
 
 /**
  * Master Service
@@ -39,16 +40,19 @@ export interface MasterData {
 
 /** Fetch the full master table in ordered pages (PostgREST may cap each response). */
 export async function fetchMasterRecords() {
+    const ensureCurrentPage = captureReadScope();
     const pageSize = 1000;
     const records = [];
 
     for (let from = 0; ; from += pageSize) {
+        ensureCurrentPage();
         const { data, error } = await supabase
             .from('master')
             .select('*')
             .order('id', { ascending: true })
             .range(from, from + pageSize - 1);
 
+        ensureCurrentPage();
         if (error) throw error;
 
         const page = data || [];

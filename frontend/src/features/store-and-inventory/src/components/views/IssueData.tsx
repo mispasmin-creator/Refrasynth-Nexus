@@ -46,6 +46,7 @@ import {
 import { fetchStoreInRecords } from "@/services/storeInService";
 import { issuedStockByProduct, stockProductKey } from "@/lib/issueStock";
 import { afterCutoff, fetchOpeningStock } from "@/lib/openingStock";
+import { captureReadScope } from "@/lib/readScope";
 
 export default function IssueData() {
 	const { user } = useAuth();
@@ -90,6 +91,7 @@ export default function IssueData() {
 	// Issue Data history's Given Qty — same logic as the Inventory/Store Issue pages.
 	useEffect(() => {
 		const fetchAvailableQty = async () => {
+			const ensureCurrentPage = captureReadScope();
 			try {
 				const [storeInRecords, issueRecords] = await Promise.all([
 					fetchStoreInRecords(),
@@ -105,6 +107,7 @@ export default function IssueData() {
 						latestRecords.push(item);
 					}
 				}
+				ensureCurrentPage();
 				const opening = await fetchOpeningStock();
 				const historyRecords = latestRecords.filter(
 					(r) =>

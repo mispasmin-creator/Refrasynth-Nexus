@@ -1,18 +1,14 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 export default function ProtectedRoute() {
   const { user, loading } = useAuth();
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <div className="loading-layout" role="status" aria-label="Loading workspace session" />
     );
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
   }
 
   return <Outlet />;

@@ -143,51 +143,6 @@ export async function deleteUser(id: number) {
     }
 }
 /**
- * Authenticate a user with username and password
- */
-export async function authenticateUser(username: string, password: string): Promise<UserRecord | null> {
-    try {
-        const { data, error } = await supabase
-            .from('user')
-            .select('*')
-            .eq('user_name', username)
-            .eq('password', password)
-            .single();
-
-        if (error) {
-            if (error.code === 'PGRST116') return null; // No rows found
-            throw error;
-        }
-
-        if (!data) return null;
-
-        const r = data;
-        const user: any = {
-            id: r.id,
-            timestamp: r.timestamp || '',
-            username: r.user_name || '',
-            password: r.password || '',
-            name: r.name || '',
-            firmNameMatch: r.firm_name_match || '',
-            department: r.department || '',
-            rowIndex: r.id,
-        };
-
-        // Map permission keys
-        allPermissionKeys.forEach((key) => {
-            const dbKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
-            const value = r[dbKey];
-            user[key] = value === true ||
-                (typeof value === 'string' && value.toLowerCase() === 'true');
-        });
-
-        return user as UserRecord;
-    } catch (error) {
-        console.error('Error authenticating user:', error);
-        return null;
-    }
-}
-/**
  * Fetch a user by username (for session restoration)
  */
 export async function getUserByUsername(username: string): Promise<UserRecord | null> {

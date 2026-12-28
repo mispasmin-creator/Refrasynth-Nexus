@@ -46,7 +46,7 @@ export default function MisReportingPage() {
 		);
 
 	return (
-		<div className="h-full min-w-0 flex flex-col gap-3">
+		<div data-workspace-tab={activeKey} className="h-full min-w-0 flex flex-col gap-3">
 			<div className="shrink-0 flex items-center gap-1 border-b border-slate-200">
 				{visible.map((t) => {
 					const Icon = t.icon;
@@ -54,6 +54,8 @@ export default function MisReportingPage() {
 					return (
 						<button
 							key={t.key}
+							data-workspace-tab={t.key}
+							data-workspace-action={t.key === 'mis' ? 'mis' : undefined}
 							type="button"
 							aria-pressed={on}
 							onClick={() => handleTabChange(t.key)}
@@ -72,6 +74,7 @@ export default function MisReportingPage() {
 						return (
 							<div
 								key={t.key}
+								data-workspace-tab={t.key}
 								className="h-full min-h-0 min-w-0"
 								style={{ display: t.key === activeKey ? undefined : "none" }}
 							>

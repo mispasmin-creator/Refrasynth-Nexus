@@ -357,15 +357,16 @@ export default function ApprovedPOs() {
 				.map((r) => r.internal_code?.toString().trim())
 				.filter(Boolean) as string[];
 
-			// Fetch indent records for cancel_qty, lifting_status, received_quantity base
+			// Read the existing row shape, as the shared indent reader does. Some
+			// deployments omit optional lifting fields (e.g. received_quantity);
+			// an explicit projection of a missing field rejects the entire query.
 			let indentMap: Record<string, any> = {};
 			if (internalCodes.length > 0) {
-				const { data: indentData } = await supabase
+				const { data: indentData, error: indentError } = await supabase
 					.from("indent")
-					.select(
-						"indent_number, received_quantity, cancel_qty, lifting_status, approved_quantity, quantity",
-					)
+					.select("*")
 					.in("indent_number", internalCodes);
+				if (indentError) throw indentError;
 				(indentData || []).forEach((r: any) => {
 					indentMap[r.indent_number?.toString().trim()] = r;
 				});
@@ -375,10 +376,11 @@ export default function ApprovedPOs() {
 			// liftedQty = indent.received_quantity + SUM(store_in.qty) for that indent
 			let storeInSumMap: Record<string, number> = {};
 			if (internalCodes.length > 0) {
-				const { data: storeInData } = await supabase
+				const { data: storeInData, error: storeInError } = await supabase
 					.from("store_in")
 					.select("indent_no, qty")
 					.in("indent_no", internalCodes);
+				if (storeInError) throw storeInError;
 				(storeInData || []).forEach((r: any) => {
 					const key = r.indent_no?.toString().trim();
 					if (key)

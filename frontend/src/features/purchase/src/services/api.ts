@@ -1,3 +1,9 @@
+async function responseError(response: Response, fallback: string): Promise<Error> {
+  const detail = await response.json().catch(() => null);
+  const message = typeof detail?.error === 'string' ? detail.error : typeof detail?.message === 'string' ? detail.message : fallback;
+  return Object.assign(new Error(message), { status: response.status });
+}
+
 import {
   IndentRecord,
   Mgmt1Record,
@@ -491,9 +497,9 @@ export function buildUnifiedLifecycle(
 }
 
 // REST API calls
-export async function fetchAllData() {
-  const res = await fetch('/api/sheets-data');
-  if (!res.ok) throw new Error('Failed to fetch Supabase data');
+export async function fetchAllData(signal?: AbortSignal) {
+  const res = await fetch('/api/sheets-data', { signal });
+  if (!res.ok) throw await responseError(res, 'Failed to fetch Supabase data');
   const json = await res.json();
   const raw = json.data || {};
 
@@ -546,13 +552,13 @@ export async function fetchAllData() {
 
 export async function fetchMasterData(): Promise<MasterData> {
   const res = await fetch('/api/master');
-  if (!res.ok) throw new Error('Failed to fetch master data');
+  if (!res.ok) throw await responseError(res, 'Failed to fetch master data');
   return res.json();
 }
 
 export async function fetchSyncStatus(): Promise<SyncStatus> {
   const res = await fetch('/api/sync-status');
-  if (!res.ok) throw new Error('Failed to fetch sync status');
+  if (!res.ok) throw await responseError(res, 'Failed to fetch sync status');
   return res.json();
 }
 
@@ -568,7 +574,7 @@ export async function postIndent(data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to raise indent');
+  if (!res.ok) throw await responseError(res, 'Failed to raise indent');
   return res.json();
 }
 
@@ -578,7 +584,7 @@ export async function postApproval(data: { indentNo: string; haveToPurchase: str
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to submit approval');
+  if (!res.ok) throw await responseError(res, 'Failed to submit approval');
   return res.json();
 }
 
@@ -588,7 +594,7 @@ export async function postPO(data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to generate PO');
+  if (!res.ok) throw await responseError(res, 'Failed to generate PO');
   return res.json();
 }
 
@@ -598,7 +604,7 @@ export async function putPO(indentNumber: string, data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to revise / update PO');
+  if (!res.ok) throw await responseError(res, 'Failed to revise / update PO');
   return res.json();
 }
 
@@ -608,7 +614,7 @@ export async function postDelivery(data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to log delivery lift');
+  if (!res.ok) throw await responseError(res, 'Failed to log delivery lift');
   return res.json();
 }
 
@@ -618,7 +624,7 @@ export async function postLabTest(data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to log lab test result');
+  if (!res.ok) throw await responseError(res, 'Failed to log lab test result');
   return res.json();
 }
 
@@ -628,7 +634,7 @@ export async function postMaterialReceipt(data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to log material receipt');
+  if (!res.ok) throw await responseError(res, 'Failed to log material receipt');
   return res.json();
 }
 
@@ -710,7 +716,7 @@ export async function postBilty(data: any) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to record Bilty LR details');
+  if (!res.ok) throw await responseError(res, 'Failed to record Bilty LR details');
   return res.json();
 }
 
@@ -744,7 +750,7 @@ export async function postOrderCancel(data: { indentNo: string; qty: number }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error('Failed to cancel order');
+  if (!res.ok) throw await responseError(res, 'Failed to cancel order');
   return res.json();
 }
 

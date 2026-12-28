@@ -24,7 +24,7 @@
 - **Workflow management:** Track stage-wise Planned dates, Actual dates, delays, and completion status.
 - **Order management:** Manage PO entry, customer information, product specifications, and order records.
 - **Purchase management:** Track procurement, approvals, lifting, payment, and audit activities.
-- **Dispatch and logistics:** Coordinate delivery planning, logistics approvals, loading, weighment, invoicing, and material receipt.
+- **Dispatch & logistics:** Coordinate delivery planning, logistics approvals, loading, invoicing, & material receipt.
 - **Inventory management:** View inventory records with compact tables, search, filters, and pagination.
 - **MIS and TAT:** Review stage-wise performance, owner-wise work, pending activities, and historical records.
 - **User administration:** Manage users, roles, credentials, and module-level access.

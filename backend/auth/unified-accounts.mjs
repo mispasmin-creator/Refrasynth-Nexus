@@ -61,16 +61,16 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
  }
  async function getAccount(id){
   if(!uid(id))return null
-  const [profile,grants,reference]=await Promise.all([
+  const [profile,grants,reference,auth]=await Promise.all([
    client.from('workspace_profiles').select(fields).eq('id',id).maybeSingle().then(check),
    rows(client.from('workspace_user_permissions').select('scope_id,action_id').eq('user_id',id).order('scope_id').order('action_id')),refs(),
+   client.auth.admin.getUserById(id),
   ])
   if(!profile||!profile.is_active)return null
-  const auth=await client.auth.admin.getUserById(id)
   if(auth.error||!auth.data.user||Date.parse(auth.data.user.banned_until)>now())return null
   return {...account(profile,grants,reference),email:auth.data.user.email||profile.email||''}
  }
- async function snapshot(actor){
+ async function accountUsers(actor){
   let users
   if(actor.admin||actor.systemAdmin){
    const [profiles,grants,reference]=await Promise.all([
@@ -78,11 +78,25 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
     rows(client.from('workspace_user_permissions').select('user_id,scope_id,action_id').order('user_id').order('scope_id').order('action_id')),
     refs(),
    ])
-   users=profiles.map(p=>account(p,grants.filter(g=>g.user_id===p.id),reference)).map(a=>a.id===actor.id?{...a,email:actor.email}:a)
+   const byUser=new Map()
+   for(const grant of grants){
+    if(!byUser.has(grant.user_id))byUser.set(grant.user_id,[])
+    byUser.get(grant.user_id).push(grant)
+   }
+   users=profiles.map(p=>account(p,byUser.get(p.id)||[],reference)).map(a=>a.id===actor.id?{...a,email:actor.email}:a)
   }else users=[actor]
   users.sort((a,b)=>a.id.localeCompare(b.id))
-  // Session clocks and view expiry are not account edits or concurrency versions.
-  return {users,version:hash(JSON.stringify(users.map(({impersonation:_view,...a})=>({...a,rights:Object.fromEntries(Object.entries(a.rights).sort(([a],[b])=>a.localeCompare(b)))}))))}
+  return users
+ }
+ // Preserve the exact concurrency hash, including edits made outside this process.
+ // Without a database revision counter, admin versions require fresh account rows.
+ function usersVersion(users){
+  return hash(JSON.stringify(users.map(({impersonation:_view,...a})=>({...a,rights:Object.fromEntries(Object.entries(a.rights).sort(([a],[b])=>a.localeCompare(b)))}))))
+ }
+ async function version(actor){return usersVersion(await accountUsers(actor))}
+ async function snapshot(actor){
+  const users=await accountUsers(actor)
+  return {users,version:usersVersion(users)}
  }
  async function authenticate(identifier,password){
   let email=identifier.trim()
@@ -276,5 +290,5 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   if(!actor.impersonation)fail('No user session is active.')
   check(await client.from('workspace_impersonation_sessions').update({revoked_at:new Date(now()).toISOString()}).eq('id',actor.impersonation.id).eq('admin_user_id',actor.impersonation.adminId))
  }
- return {authenticate,getAccount,snapshot,mutate,issueImpersonation,impersonated,extendImpersonation,endImpersonation}
+ return {authenticate,getAccount,snapshot,version,mutate,issueImpersonation,impersonated,extendImpersonation,endImpersonation}
 }

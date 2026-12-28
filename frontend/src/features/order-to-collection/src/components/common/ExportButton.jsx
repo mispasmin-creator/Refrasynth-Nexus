@@ -13,6 +13,7 @@ export default function ExportButton({ getRows, filename, label = 'Export' }) {
 
   return (
     <button
+      data-workspace-action="export"
       type="button"
       onClick={handleExport}
       className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 shadow-xs"

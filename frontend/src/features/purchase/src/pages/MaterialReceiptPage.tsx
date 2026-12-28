@@ -272,7 +272,7 @@ export const MaterialReceiptPage: React.FC<MaterialReceiptPageProps> = ({
 		},
 	].filter((t) => (window as any).allowedTab(t.key));
 	return (
-		<div
+		<div data-workspace-tab={activeTab}
 			className="h-full min-w-0 flex flex-col bg-white p-3 gap-3 overflow-y-auto"
 			style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 		>

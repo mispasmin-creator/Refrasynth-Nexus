@@ -1,3 +1,4 @@
+import { permissionColumns } from "@/components/ui/permission-columns";
 import { useSheets } from "@/context/SheetsContext";
 import type { ColumnDef, Row } from "@tanstack/react-table";
 import { useEffect, useState, useRef } from "react";
@@ -538,8 +539,7 @@ export default () => {
 
 	// Creating table columns
 	const columns: ColumnDef<VendorUpdateData>[] = [
-		...(canStoreAct("pending")
-			? [
+		...(permissionColumns([
 					{
 						id: "action",
 						header: "Action",
@@ -565,8 +565,7 @@ export default () => {
 							);
 						},
 					},
-				]
-			: []),
+				], "pending", "write")),
 		{
 			accessorKey: "indentNo",
 			header: "Indent No.",
@@ -630,8 +629,7 @@ export default () => {
 	];
 
 	const historyColumns: ColumnDef<HistoryData>[] = [
-		...(canStoreAct("history")
-			? [
+		...(permissionColumns([
 					{
 						id: "action",
 						header: "Action",
@@ -656,8 +654,7 @@ export default () => {
 							);
 						},
 					},
-				]
-			: []),
+				], "history", "write")),
 		{
 			accessorKey: "date",
 			header: "Date",

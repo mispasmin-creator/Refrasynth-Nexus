@@ -4,7 +4,12 @@ window.workspaceSessionHeaders = Object.freeze(
 	viewToken ? { "x-workspace-impersonation": viewToken } : {},
 );
 let extensionRequest;
+const reads = new Map();
 export function request(action, data) {
+	if (!data && (action === "check" || action === "state")) {
+		if (!reads.has(action)) reads.set(action, performRequest(action).finally(() => reads.delete(action)));
+		return reads.get(action);
+	}
 	if (action !== "extend-impersonation") return performRequest(action, data);
 	if (!extensionRequest) extensionRequest = performRequest(action, data).finally(() => { extensionRequest = undefined; });
 	return extensionRequest;

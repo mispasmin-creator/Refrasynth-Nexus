@@ -6,6 +6,7 @@ import React, {
 	useLayoutEffect,
 } from "react";
 import { api } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 import {
 	Database,
 	Search,
@@ -112,6 +113,7 @@ function buildMatrix(headers, parties, lists) {
 }
 
 export default function MasterDataPage() {
+ useAuth(); // Subscribe to permission updates without refetching business data.
 	const [headers, setHeaders] = useState([]);
 	const [parties, setParties] = useState([]);
 	const [lists, setLists] = useState({});
@@ -125,7 +127,8 @@ export default function MasterDataPage() {
 	const [search, setSearch] = useState("");
 	const [activeList, setActiveList] = useState(null);
 	const [newValue, setNewValue] = useState("");
-	const canEdit = !loading && ["live", "live-readonly"].includes(source) &&
+	const canUseEditor = !loading && ["live", "live-readonly"].includes(source);
+	const canEdit = canUseEditor &&
 		(!window.workspaceUser || Boolean(window.canWorkspaceAct?.(tab)));
 
 	const load = async () => {
@@ -319,7 +322,7 @@ export default function MasterDataPage() {
 	}, [tab, loading, pg.pageItems, activeList, lists]);
 
 	return (
-		<div className="h-full min-w-0 flex flex-col gap-3 bg-slate-50 overflow-y-auto">
+		<div data-workspace-tab={tab} className="h-full min-w-0 flex flex-col gap-3 bg-slate-50 overflow-y-auto">
 			<div className="shrink-0 space-y-3">
 				<div className="flex items-center gap-3">
 					<div className="p-2 rounded-xl bg-indigo-700 text-white shadow-sm">
@@ -401,7 +404,7 @@ export default function MasterDataPage() {
 							<button
 								type="button"
 								onClick={addParty}
-								disabled={!canEdit}
+								disabled={!canUseEditor}
 								className={`${actionCls} bg-indigo-600 hover:bg-indigo-700 text-white`}
 							>
 								<Plus className="w-3.5 h-3.5" /> Add Party
@@ -425,7 +428,7 @@ export default function MasterDataPage() {
 							<button
 								type="button"
 								onClick={addListValue}
-								disabled={!canEdit || !lists[activeList]}
+								disabled={!canUseEditor || !lists[activeList]}
 								className={`${actionCls} bg-indigo-600 hover:bg-indigo-700 text-white`}
 							>
 								<Plus className="w-3.5 h-3.5" /> Add
@@ -446,7 +449,8 @@ export default function MasterDataPage() {
 					<button
 						type="button"
 						onClick={handleSave}
-						disabled={!canEdit || !dirty || saving}
+						data-workspace-action="edit"
+						disabled={!canUseEditor || !dirty || saving}
 						className={`${actionCls} bg-indigo-600 hover:bg-indigo-700 text-white`}
 					>
 						<Save className="w-3.5 h-3.5" />{" "}

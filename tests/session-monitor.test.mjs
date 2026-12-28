@@ -39,6 +39,21 @@ function fixture() {
  return {target, document, timers};
 }
 
+test('frame navigation does not verify again; tab visibility and polling still verify', async () => {
+ const f=fixture(),state={id:'admin',version:'v1'};
+ let calls=0;
+ const monitor=startSessionMonitor({...f,state,request:async()=>{calls++;return {...state};},update(){assert.fail('unexpected update');},expired(){assert.fail('unexpected expiry');}});
+ f.document.activeElement={tagName:'IFRAME'};
+ f.target.dispatchEvent(new Event('focus'));
+ assert.equal(calls,0);
+ f.document.dispatchEvent(new Event('visibilitychange'));
+ await monitor.verify();
+ assert.equal(calls,1);
+ await monitor.verify();
+ assert.equal(calls,2);
+ monitor.stop();
+});
+
 test('Back to Admin closes only the user-view tab and clears only its impersonation token',()=>{
  const removed=[],events=[];
  const target={closed:false,opener:{focus(){events.push('focus Admin');}},close(){this.closed=true;events.push('close view');},setTimeout(fn){fn();},location:{replace(){assert.fail('a closed tab must not navigate');}}};

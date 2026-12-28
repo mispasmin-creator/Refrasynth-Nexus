@@ -43,6 +43,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchMasterRecords } from "@/services/masterService";
 import { issuedStockByProduct, stockProductKey } from "@/lib/issueStock";
 import { afterCutoff, fetchOpeningStock } from "@/lib/openingStock";
+import { captureReadScope } from "@/lib/readScope";
 
 interface InventoryRecord {
 	itemName: string;
@@ -67,17 +68,20 @@ const minQtyReqSchema = z.object({
 });
 
 async function fetchInventoryIndents() {
+    const ensureCurrentPage = captureReadScope();
 	const rows: {
 		product_name: string;
 		uom: string;
 		quantity: string | number | null;
 	}[] = [];
 	for (let offset = 0; ; offset += 500) {
+		ensureCurrentPage();
 		const { data, error } = await supabase
 			.from("indent")
 			.select("product_name, uom, quantity")
 			.order("id")
 			.range(offset, offset + 499);
+		ensureCurrentPage();
 		if (error) throw error;
 		rows.push(...(data || []));
 		if (!data || data.length < 500) return rows;

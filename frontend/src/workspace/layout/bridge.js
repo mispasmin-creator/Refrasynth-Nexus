@@ -1,5 +1,8 @@
 const context=window.frameElement?.workspaceContext
 if(parent===window || !context) throw Error('Open from workspace')
+// This bootstrap is a parser-blocking classic script in every module. Reuse
+// the shell's loaded helpers so user/session setup completes before React starts.
+const {canAct,installActionPermissions}=context.actionPermissions
 const {pages,user,moduleAccess,module:system,liveStore,livePages,uiPreview}=context
 window.workspaceStorageOrigin=context.storageOrigin
 window.workspaceBusinessEnabled=Boolean(context.liveBusiness)
@@ -31,19 +34,15 @@ import('/shared/tables.js')
 window.workspaceUser=user
 window.canVisit=path=>pages.some(p=>p.path===path)
 const current=()=>pages.find(p=>p.path===(location.hash.slice(1).split('?')[0]||'/'))
+window.canReadWorkspaceTable=table=>system==='store'&&Boolean(current()?.readTables?.includes(table))
 const previewOnly=()=>uiPreview&&!livePages.includes(current()?.path)
 window.allowedTab=id=>!current()?.tabs||current().tabs.some(t=>t.id===id)
 window.initialTab=id=>allowedTab(id)?id:current()?.tabs?.[0]?.id
-window.canWorkspaceAct=(tab,permission='write')=>{
- const page=current()
- if(!moduleAccess||!page)return false
- const key=system+page.path
- const permits=scope=>moduleAccess[scope]?.some(grant=>grant==='write'||grant===permission)
- const pageAction=tab==null&&page.tabs?.every(item=>item.inheritPage)
- return Boolean(permits(key)&&(!page.tabs||pageAction||permits(key+'#'+tab)))
-}
+window.canWorkspaceAct=(tab,permission='write')=>canAct(moduleAccess,system,current(),tab,permission)
 window.canStoreAct=window.canWorkspaceAct
+const refreshActionPermissions=installActionPermissions({document,window,current,can:window.canWorkspaceAct,warn:message=>parent.workspaceToast?.(message,'warning')})
 function checkRoute(){
+ refreshActionPermissions()
  const path=location.hash.slice(1).split('?')[0]||'/'
  if(!canVisit(path)){
   if(parent.workspace?.module===system){
@@ -78,6 +77,7 @@ for(const key of ['localStorage','sessionStorage']){
 const transport=window.fetch.bind(window)
 const refreshInterval=30*60*1000
 const tableReads=new Map()
+addEventListener('workspace:permissions-updated',()=>tableReads.clear())
 const maxTableReads=32
 const reloaded=parent.performance.getEntriesByType('navigation')[0]?.type==='reload'
 let forceReadsUntil=0
@@ -86,6 +86,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest?.('button[data-workspace-refresh]:not(:disabled)')
  if(!button)return
  forceReadsUntil=Date.now()+30000
+ for(const [key,entry] of tableReads)if(entry.denial)tableReads.delete(key)
  tableRefreshPage=button.dataset.workspaceRefresh==='table'?current()?.path:undefined
  if(!tableRefreshPage)tableReads.clear()
  window.dispatchEvent(new Event('workspace:refresh-data'))
@@ -94,14 +95,17 @@ function refreshTable(entry){
  if(entry.pending)return entry.pending
  const headers={...entry.options.headers,...parent.workspaceSessionHeaders}
  if(!entry.snapshot&&(reloaded||Date.now()<forceReadsUntil))headers['x-workspace-refresh']='1'
- entry.pending=transport(entry.url,{headers}).then(async response=>{
+ entry.pending=transport(entry.url,{headers,credentials:'same-origin'}).then(async response=>{
   const snapshot={body:await response.text(),status:response.status,headers:[...response.headers]}
   if(context.unified&&!uiPreview&&!previewOnly()&&response.status!==401&&response.status!==403){
    const ok=response.ok&&!/^\s*\{\s*"success"\s*:\s*false\b/.test(snapshot.body)
    parent.dispatchEvent(new CustomEvent('workspace:data-status',{detail:{module:system,ok}}))
   }
   if(response.ok&&snapshot.body.length<=512*1024)entry.snapshot=snapshot
-  if(response.status===401||response.status===403)entry.snapshot=null
+  // Keep the actual denial response until a deliberate refresh, session change
+  // or permission update. Pollers must not retry terminal authorization errors.
+  if(response.status===401||response.status===403){entry.snapshot=null;entry.denial=snapshot}
+  else entry.denial=null
   return snapshot
  }).catch(error=>{
   if(context.unified&&!uiPreview&&!previewOnly())parent.dispatchEvent(new CustomEvent('workspace:data-status',{detail:{module:system,ok:false}}))
@@ -114,7 +118,7 @@ async function readTable(url,headers){
  const requestHeaders=new Headers(headers)
  const options={headers:Object.fromEntries(['accept','range','range-unit','prefer']
   .filter(name=>requestHeaders.has(name)).map(name=>[name,requestHeaders.get(name)]))}
- const key=JSON.stringify([String(url),options.headers])
+ const key=JSON.stringify([String(url),options.headers,parent.workspaceSessionHeaders])
  let entry=tableReads.get(key)
  if(entry&&tableRefreshPage===current()?.path&&Date.now()<forceReadsUntil&&entry.manualRefresh!==forceReadsUntil){
   entry={url,options,manualRefresh:forceReadsUntil}
@@ -123,13 +127,15 @@ async function readTable(url,headers){
  tableReads.delete(key)
  tableReads.set(key,entry)
  if(tableReads.size>maxTableReads)tableReads.delete(tableReads.keys().next().value)
- const snapshot=entry.snapshot||await refreshTable(entry)
+ const snapshot=entry.denial||entry.snapshot||await refreshTable(entry)
  return new Response([204,205,304].includes(snapshot.status)?null:snapshot.body,snapshot)
 }
 if(system==='orders'||system==='store'&&liveStore){
  setInterval(()=>{
+  if(parent.workspace?.module!==system)return
   for(const entry of tableReads.values()){
-   if(entry.snapshot)refreshTable(entry).catch(()=>{})
+   const page=new URL(entry.url,location.href).searchParams.get('page')
+   if(entry.snapshot&&(!page||page===current()?.path))refreshTable(entry).catch(()=>{})
   }
  },refreshInterval)
 }
@@ -210,7 +216,9 @@ window.fetch=async (url,init={})=>{
  if(method==='GET'&&context.liveBusiness&&!previewOnly()&&sourceOrigin&&/^\/storage\/v1\/object\/(?:public|sign)\//.test(path))return sendBusinessAction(url,init,requestUrl)
  if(method==='GET'&&requestUrl.origin===location.origin&&path==='/workspace/orders-master'){
   if(previewOnly())return Response.json({success:true,readOnly:true,data:[]})
-  return readTable('/workspace/orders-master')
+  const response=await readTable('/workspace/orders-master')
+  if(response.status===401)sessionExpired()
+  return response
  }
  if(method==='GET'&&system==='orders'&&requestUrl.origin===location.origin&&path==='/workspace/orders-data'){
   if(previewOnly())return Response.json({success:true,data:[]})

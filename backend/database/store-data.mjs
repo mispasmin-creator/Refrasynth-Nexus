@@ -1,5 +1,6 @@
 import {existsSync,readFileSync} from 'node:fs'
 import {parseEnv} from 'node:util'
+export {canReadStoreTable} from '../../frontend/src/workspace/shared/data-access.js'
 
 const envFile=new URL('../../.env',import.meta.url)
 const readCache=new Map()
@@ -8,40 +9,6 @@ const cacheLimit=32
 const maxCachedBody=512*1024
 let cacheSource
 export function clearStoreReadCache(){readCache.clear()}
-const tablesByPage={
- '/':'indent store_in inventory issue po_master tally_entry payments fullkitting opening_stock pc_report master',
- '/procurement-tracker':'indent po_master store_in pc_report',
- '/store-issue':'inventory issue master opening_stock store_in',
- '/Issue-data':'issue inventory master',
- '/inventory':'indent inventory opening_stock master store_in issue',
- '/master':'master',
- '/create-indent':'indent master inventory',
- '/approve-indent':'indent master',
- '/vendor-rate-update':'indent master',
- '/technical-approval':'indent master',
- '/management-approval':'indent master',
- '/pending-poss':'indent po_master master store_in',
- '/create-po':'indent po_master master',
- '/po-history':'indent po_master received store_in',
- '/get-lift':'indent po_master store_in master',
- '/store-in':'store_in indent master po_master payments',
- '/hod-store-check':'store_in indent master payments fullkitting tally_entry',
- '/Full-Kiting':'fullkitting store_in payments master',
- '/Payment-Status':'payments store_in indent master',
- '/Make-Payment':'payments payment_history store_in indent master',
- '/Quality-Check-In-Received-Item':'store_in indent master',
- '/Send-Debit-Note':'store_in indent payments master',
- '/audit-data':'tally_entry store_in indent master',
- '/Bill-Not-Received':'store_in indent master',
-}
-
-export function canReadStoreTable(page,table,query){
- if(!Object.hasOwn(tablesByPage,page)||!tablesByPage[page].split(' ').includes(table))return false
- const params=new URLSearchParams(query)
- // The Store client selects flat columns. Embedded relations would bypass the table scope.
- return params.getAll('select').every(value=>/^[a-z0-9_*,\s"]*$/i.test(value))
-}
-
 export async function readStoreTable(table,query,requestHeaders){
  const env=existsSync(envFile)?parseEnv(readFileSync(envFile,'utf8')):{}
  const url=process.env.STORE_SUPABASE_URL??env.STORE_SUPABASE_URL

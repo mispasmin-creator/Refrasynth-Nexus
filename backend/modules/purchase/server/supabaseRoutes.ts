@@ -5,6 +5,7 @@ import { mismatchRemarksByLift } from './mismatchRemarks.js';
 import { debitNoteUpdate } from './debitNote.js';
 import { hashPassword, registerAuth } from './auth.js';
 import { PERMISSIONS } from '../../../../frontend/src/features/purchase/src/utils/access.js';
+import { createDocumentUrls } from '../../../database/document-urls.mjs';
 
 type Row = Record<string, any>;
 
@@ -77,17 +78,6 @@ async function defaultFirmId(client: SupabaseClient, firmCode = process.env.SUPA
     .eq('code', firmCode)
     .single();
   return dataOrThrow(result).id;
-}
-
-async function documentUrl(client: SupabaseClient, value: unknown): Promise<string> {
-  const path = String(value || '');
-  if (!path || /^https?:\/\//i.test(path)) return path;
-  const separator = path.indexOf('/');
-  const prefix = path.slice(0, separator);
-  const hasBucket = ['purchase-documents', 'return-documents', 'account-documents', 'debit-notes'].includes(prefix);
-  const result = await client.storage.from(hasBucket ? prefix : 'purchase-documents')
-    .createSignedUrl(hasBucket ? path.slice(separator + 1) : path, 3600);
-  return result.error ? '' : result.data.signedUrl;
 }
 
 async function ensureMaster(
@@ -190,6 +180,7 @@ async function loadRows(client: SupabaseClient, includeUsers = true) {
 }
 
 export async function loadSnapshot(client: SupabaseClient, includeUsers = true) {
+  const snapshotDocumentUrl = createDocumentUrls(client);
   const db = await loadRows(client, includeUsers);
   const mismatchRemarks = mismatchRemarksByLift(db.purchase_mismatches as any);
   const masterValues = (column: 'vendor_name' | 'raw_material_name' | 'transporter_name' | 'generated_by') => db.master
@@ -323,9 +314,9 @@ export async function loadSnapshot(client: SupabaseClient, includeUsers = true) 
     const po = orders.get(row.purchase_order_id) || {};
     const receipt = receiptByLift.get(row.lift_id) || {};
     const [creditNoteImage, billImage, weightSlip] = await Promise.all([
-      documentUrl(client, row.credit_note_image_path),
-      documentUrl(client, row.bill_image_path || lift.bill_image_path),
-      documentUrl(client, row.weight_slip_copy_path || receipt.weight_slip_copy_path),
+      snapshotDocumentUrl(row.credit_note_image_path),
+      snapshotDocumentUrl(row.bill_image_path || lift.bill_image_path),
+      snapshotDocumentUrl(row.weight_slip_copy_path || receipt.weight_slip_copy_path),
     ]);
     return {
       id: row.id, returnNumber: row.return_no, liftNumber: lift.lift_number || '',
@@ -383,11 +374,11 @@ export async function loadSnapshot(client: SupabaseClient, includeUsers = true) 
     const receipt = receiptByLift.get(row.lift_id) || {};
     const kitting = kittingByLift.get(row.lift_id);
     const [billImage, weightSlip, biltyImage, poCopy, transporterBillImage] = await Promise.all([
-      documentUrl(client, row.bill_image_path || lift.bill_image_path),
-      documentUrl(client, row.weight_slip_copy_path || receipt.weight_slip_copy_path),
-      documentUrl(client, row.bilty_image_path),
-      documentUrl(client, po.po_document_path),
-      documentUrl(client, kitting?.transporter_bill_image_path),
+      snapshotDocumentUrl(row.bill_image_path || lift.bill_image_path),
+      snapshotDocumentUrl(row.weight_slip_copy_path || receipt.weight_slip_copy_path),
+      snapshotDocumentUrl(row.bilty_image_path),
+      snapshotDocumentUrl(po.po_document_path),
+      snapshotDocumentUrl(kitting?.transporter_bill_image_path),
     ]);
     return {
       liftNumber: lift.lift_number || '',
@@ -444,8 +435,8 @@ export async function loadSnapshot(client: SupabaseClient, includeUsers = true) 
     const item = db.purchase_order_items.find((item) => item.id === lift.po_item_id) || itemByPo.get(po.id) || {};
     const account = db.account_entries.find((item) => item.lift_id === liftId) || {};
     const [billImageUrl, creditNoteUrl, debitImageUrl] = await Promise.all([
-      documentUrl(client, row.edit_details?.billImageUrl ?? (account.bill_image_path || lift.bill_image_path)),
-      documentUrl(client, row.edit_details?.creditNoteUrl ?? pr?.credit_note_image_path), documentUrl(client, row.edit_details?.debitImageUrl ?? row.document_path),
+      snapshotDocumentUrl(row.edit_details?.billImageUrl ?? (account.bill_image_path || lift.bill_image_path)),
+      snapshotDocumentUrl(row.edit_details?.creditNoteUrl ?? pr?.credit_note_image_path), snapshotDocumentUrl(row.edit_details?.debitImageUrl ?? row.document_path),
     ]);
     const details = {
       liftNumber: lift.lift_number || '', indentNumber: indents.get(po.indent_id)?.indent_no || po.po_number || '',
@@ -746,6 +737,8 @@ export function registerPurchaseBusinessRoutes(app: Express, client: SupabaseCli
       if (item.error) throw new Error(item.error.message);
       const liftsResult = await client.from('material_lifts').select('id').eq('purchase_order_id', po.id);
       if (liftsResult.error) throw new Error(liftsResult.error.message);
+      // The installed RPC accepts one lift. Preserve its independent transactions
+      // and stop-on-first-error behavior rather than parallelizing mutations.
       for (const lift of liftsResult.data || []) {
         await reconcileLiftMismatches(client, lift.id);
       }
@@ -879,16 +872,19 @@ export function registerPurchaseBusinessRoutes(app: Express, client: SupabaseCli
   app.get('/api/purchase-returns/lifts/:liftNumber/documents', async (req, res) => {
     try {
       const lift = await getLift(client, req.params.liftNumber);
-      const receiptResult = await client.from('material_receipts').select('weight_slip_copy_path').eq('lift_id', lift.id).maybeSingle();
+      const [receiptResult, accountResult, notesResult] = await Promise.all([
+        client.from('material_receipts').select('weight_slip_copy_path').eq('lift_id', lift.id).maybeSingle(),
+        client.from('account_entries').select('bill_image_path,weight_slip_copy_path').eq('lift_id', lift.id).maybeSingle(),
+        client.from('purchase_mismatches')
+          .select('lift_id,status,action_type,resolution_remark,pr_remark,updated_at,created_at').eq('lift_id', lift.id),
+      ]);
       if (receiptResult.error) throw new Error(receiptResult.error.message);
-      const accountResult = await client.from('account_entries').select('bill_image_path,weight_slip_copy_path').eq('lift_id', lift.id).maybeSingle();
       if (accountResult.error) throw new Error(accountResult.error.message);
-      const notesResult = await client.from('purchase_mismatches')
-        .select('lift_id,status,action_type,resolution_remark,pr_remark,updated_at,created_at').eq('lift_id', lift.id);
       if (notesResult.error) throw new Error(notesResult.error.message);
+      const signDocument = createDocumentUrls(client);
       const [billImage, weightSlip] = await Promise.all([
-        documentUrl(client, accountResult.data?.bill_image_path || lift.bill_image_path),
-        documentUrl(client, accountResult.data?.weight_slip_copy_path || receiptResult.data?.weight_slip_copy_path),
+        signDocument(accountResult.data?.bill_image_path || lift.bill_image_path),
+        signDocument(accountResult.data?.weight_slip_copy_path || receiptResult.data?.weight_slip_copy_path),
       ]);
       res.json({ billImage, weightSlip, mismatchRemark: mismatchRemarksByLift(notesResult.data || []).get(lift.id) || '' });
     } catch (error) { sendError(res, error, 400); }
