@@ -1,0 +1,531 @@
+aside #admin.chosen:not(#collapse),
+.selected,
+.badge,
+.person i,
+.settings .upload,
+.hint {
+	color: var(--link);
+	background: var(--theme-highlight);
+	box-shadow: none;
+}
+.solid,
+.categories .selected {
+	background: var(--theme-primary);
+	color: white;
+}
+.solid:hover {
+	background: var(--theme-primary-hover);
+	color: white;
+}
+.settingsbar,
+.settings article,
+.categories,
+.mastertabs,
+.drawer details,
+.entry,
+.drawer,
+.actions {
+	border: 1px solid var(--edge);
+	border-radius: 18px;
+	background: var(--card);
+	box-shadow: 0 2px 4px #132c2110;
+}
+.settingsbar,
+.mastertabs,
+.categories,
+.tools,
+.filters,
+.steps,
+footer,
+.person,
+.row {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.settingsbar,
+.mastertabs,
+.categories {
+	padding: 8px;
+	gap: 4px;
+	flex-wrap: wrap;
+	margin: 0 0 20px;
+}
+.settingsbar button,
+.mastertabs button,
+.categories button {
+	color: var(--muted);
+	font-weight: 600;
+}
+.settings .selected {
+	color: var(--link);
+}
+.settings .categories .selected {
+	color: white;
+}
+.settings button {
+	border-radius: 16px;
+	padding: 8px 13px;
+	font-size: 13px;
+	font-weight: 600;
+	gap: 7px;
+}
+.settingsbar input {
+	margin-left: auto;
+}
+.settings .row {
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+.settings article {
+	padding: 23px;
+	margin-bottom: 20px;
+}
+.settings h2 {
+	font-size: 17px;
+	margin-bottom: 3px;
+}
+.settings h2 svg {
+	color: var(--icon-tone, var(--link));
+}
+.settings form {
+	display: block;
+	margin: 0;
+}
+.settings label {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 5px;
+	border: 0;
+	padding: 0;
+	font-weight: 500;
+	margin: 16px 0;
+}
+.settings :is(input:not([type="checkbox"]), select),
+.settings footer button:not(.solid),
+.tools button,
+.appearance button {
+	border: 1px solid var(--edge);
+	border-radius: 15px;
+	padding: 8px 12px;
+	min-height: 36px;
+	box-shadow: 0 1px 2px #1b453910;
+	font-size: 13px;
+	max-width: 100%;
+}
+.settings :focus-visible {
+	outline: 2px solid var(--theme-primary);
+	outline-offset: 1px;
+}
+.profile {
+	max-width: 900px;
+}
+.profile .person {
+	margin-top: 16px;
+}
+.photo :is(i, img) {
+	width: 62px;
+	height: 62px;
+	font-size: 22px;
+}
+.settings .upload {
+	margin: 4px 0;
+	display: flex;
+	flex-direction: row;
+	cursor: pointer;
+	background: none;
+}
+.fields > div {
+	display: flex;
+	gap: 18px;
+	flex-wrap: wrap;
+}
+.fields > div label {
+	flex: 1 1 150px;
+	min-width: 0;
+	margin: 6px 0 12px;
+}
+.profile-panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(230px, 26%);
+	gap: 16px;
+	align-items: stretch;
+}
+.settings .profile-panel article {
+	padding: 16px;
+	margin-bottom: 0;
+}
+.profile-panel .profile {
+	max-width: none;
+}
+.profile-panel .person {
+	margin-top: 10px;
+}
+.profile-panel .photo :is(i, img) {
+	width: 42px;
+	height: 42px;
+	font-size: 17px;
+}
+.profile-panel .fields {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px 12px;
+	margin: 10px 0 0;
+}
+.profile-panel .fields label {
+	min-width: 0;
+	margin: 0;
+}
+.profile-panel .fields input {
+	width: 100%;
+	border-radius: 9px;
+}
+@media (max-width: 1060px) {
+	.profile-panel .fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 700px) {
+	.profile-panel {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (max-width: 390px) {
+	.profile-panel .fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.settings article.directory {
+	padding: 0;
+	overflow: hidden;
+}
+.directory > .row {
+	padding: 18px;
+}
+.filters {
+	padding: 0 18px 16px;
+	flex-wrap: wrap;
+}
+.filters input,
+.tools input {
+	flex: 1 1 220px;
+}
+.scroll {
+	overflow: auto;
+}
+.settings table {
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	white-space: nowrap;
+	font-size: 13px;
+}
+.settings :is(th, td) {
+	text-align: left;
+	padding: 11px 16px;
+	width: auto;
+	font-size: inherit;
+}
+.settings th {
+	text-transform: uppercase;
+	font-size: 11px;
+	color: var(--muted);
+	font-weight: 600;
+	background: var(--soft);
+}
+.settings tbody tr:hover {
+	background: var(--soft);
+}
+.directory td:last-child,
+.directory th:last-child {
+	text-align: right;
+}
+.directory td button {
+	display: inline-flex;
+	padding: 6px;
+}
+.badge,
+.access {
+	border-radius: 20px;
+	padding: 3px 9px;
+	font-size: 12px;
+}
+.access {
+	border: 1px solid var(--edge);
+}
+.badge.off {
+	color: var(--muted);
+	background: var(--soft);
+}
+.person img {
+	border-radius: 50%;
+	object-fit: cover;
+}
+.person > img {
+	width: 36px;
+	height: 36px;
+}
+.actions {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	padding: 6px;
+	min-width: 175px;
+	color: var(--text);
+	box-shadow: 0 6px 24px #132c2126;
+}
+.actions button {
+	width: 100%;
+	border-radius: 9px;
+	font-weight: 500;
+}
+.actions button.danger {
+	color: #cd3d46;
+}
+.settings dialog {
+	padding: 0;
+	color: var(--text);
+	max-height: calc(100dvh - 20px);
+	max-width: calc(100vw - 20px);
+}
+dialog::backdrop {
+	background: #101c1870;
+	backdrop-filter: blur(3px);
+}
+.drawer[open] {
+	display: flex;
+	flex-direction: column;
+	position: fixed;
+	inset: 10px 10px 10px auto;
+	width: 680px;
+	height: calc(100dvh - 20px);
+	margin: 0;
+}
+.drawer > .row,
+.steps,
+.drawer form,
+footer {
+	padding: 18px 22px;
+}
+.steps,
+footer {
+	border-block: 1px solid var(--edge);
+	padding-block: 12px;
+	flex-wrap: wrap;
+}
+.steps {
+	justify-content: space-between;
+	font-size: 13px;
+	color: var(--muted);
+}
+.here {
+	color: var(--link);
+	font-weight: 700;
+}
+.drawer form {
+	flex: 1;
+	overflow: auto;
+	min-height: 0;
+}
+.settings footer {
+	justify-content: flex-end;
+}
+.settings footer small {
+	margin-right: auto;
+}
+.settings footer .solid {
+	justify-content: center;
+	min-width: 105px;
+}
+.hint {
+	border-radius: 14px;
+	padding: 13px;
+}
+.tools {
+	margin: 14px 0;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+.tools button {
+	padding: 6px 9px;
+	font-size: 12px;
+}
+.drawer details {
+	margin: 10px 0;
+	box-shadow: none;
+	border-radius: 14px;
+	overflow: hidden;
+}
+.drawer summary {
+	padding: 10px 12px;
+	color: var(--text);
+	margin: 0;
+}
+.drawer summary:after {
+	content: "›";
+	margin-left: auto;
+}
+.drawer details[open] summary:after {
+	transform: rotate(90deg);
+}
+.drawer :is(th, td) {
+	padding: 8px 6px;
+	text-align: center;
+	font-size: 11px;
+}
+.drawer :is(th, td):first-child {
+	text-align: left;
+	padding-left: 12px;
+	white-space: normal;
+	width: 36%;
+	font-size: 12px;
+}
+.drawer .child td:first-child {
+	padding-left: 24px;
+	color: var(--muted);
+}
+.drawer h3 {
+	margin: 18px 0 6px;
+}
+.review {
+	padding: 8px 0;
+	border-top: 1px solid var(--edge);
+}
+.categories {
+	margin: 0;
+	flex: 1 1 260px;
+}
+.panel > .row {
+	margin-bottom: 16px;
+}
+.mastertabs:empty {
+	display: none;
+}
+.entry {
+	width: 420px;
+}
+.settings .entry form {
+	padding: 22px;
+}
+.entry footer {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+@media (max-width: 700px) {
+	.settings article {
+		padding: 14px;
+	}
+	.settingsbar input {
+		width: 100%;
+	}
+	.settingsbar button,
+	.settings .steps {
+		font-size: 12px;
+		padding: 7px;
+	}
+	.drawer form,
+	.drawer > .row,
+	footer {
+		padding: 12px;
+	}
+	.filters select {
+		flex: 1 1 110px;
+	}
+	.settings footer small {
+		width: 100%;
+	}
+}
+.settings .tools button,
+.settings .entry button:not(.solid) {
+	background: var(--card);
+	color: var(--ink, var(--text));
+}
+.settings .tools button:hover {
+	background: var(--soft);
+}
+.settings .profile .photo i {
+	background: var(--theme-primary);
+	color: white;
+}
+.settings .drawer .steps span {
+	white-space: nowrap;
+}
+.settings .drawer :is(input[type="checkbox"], summary) {
+	cursor: pointer;
+}
+.settings .drawer :disabled {
+	opacity: 0.5;
+}
+.settings .drawer :is(input, button) {
+	accent-color: var(--theme-primary);
+}
+
+.settings dialog.actions[open] {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	max-height: calc(100dvh - 18px);
+	overflow: auto;
+}
+.actions::backdrop {
+	background: transparent;
+	backdrop-filter: none;
+}
+.drawer th label {
+	margin: 0;
+	align-items: center;
+	gap: 5px;
+	cursor: pointer;
+	font-size: 11px;
+}
+.drawer thead th {
+	vertical-align: bottom;
+}
+.drawer summary input {
+	margin: 0;
+}
+.drawer .scroll {
+	max-height: 46dvh;
+}
+.drawer thead {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+.settings .directory .scroll {
+	max-height: calc(100dvh - 220px);
+	min-height: 110px;
+	overscroll-behavior: contain;
+}
+.settings table th {
+	white-space: nowrap;
+	font-size: 10px;
+}
+.settings table td {
+	font-size: 12px;
+}
+.settings table :is(th, td) {
+	padding-block: 7px;
+}
+.settings .directory .scroll thead {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+}
+.settings .directory table {
+	white-space: normal;
+}
+.settings .directory th,
+.settings .directory td {
+	padding: 9px 12px;
+}
+.settings .directory td:last-child {
+	position: sticky;
+	right: 0;
+	background: var(--card);
+}
+
+.settings input[aria-invalid="true"] {
+	outline: 1px solid #c64141;
+}

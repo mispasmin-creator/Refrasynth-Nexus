@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env*
+*.log
+*.csv
+*.xlsx
+.local/
+backend/generated/
+.vercel/
+!.env.example
+graphify-out/

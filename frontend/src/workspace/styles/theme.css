@@ -1,0 +1,158 @@
+:root {
+	/* Change this color to recolor the workspace, modules and both display modes. */
+	--theme-accent: #0866dc;
+
+	--theme-canvas: #eff6ff;
+	--theme-surface: #ffffff;
+	--theme-text: #10243e;
+	--theme-muted: #64748b;
+	--theme-border: #d5e3f5;
+	--theme-wash: #f3f8ff;
+	--theme-tint: #dbeafe;
+	--theme-highlight: #e8f2ff;
+	--theme-table-head: var(--theme-wash);
+	color-scheme: light;
+	--theme-on-primary: #fff;
+	--theme-success-fill: #15803d;
+	--theme-danger-fill: #be123c;
+	--theme-warning-fill: #a65b08;
+	--theme-info-fill: #1d4ed8;
+	--theme-neutral-fill: #243449;
+	--theme-success: #13734b;
+	--theme-connection-green: #22c55e;
+	--theme-connection-red: #f87171;
+	--theme-success-soft: #e4f5ed;
+	--theme-danger: #b42335;
+	--theme-danger-soft: #fce9ed;
+	--theme-warning: #865600;
+	--theme-warning-soft: #fff2d6;
+	--theme-info: #175aa6;
+	--theme-info-soft: #e7f1ff;
+	--theme-toast-success: linear-gradient(90deg, #059669, #22c55e, #bef264, #059669);
+	--theme-toast-error: linear-gradient(90deg, #dc2626, #f43f5e, #fb923c, #dc2626);
+	--theme-toast-warning: linear-gradient(90deg, #f97316, #f59e0b, #fde047, #f97316);
+	--theme-toast-info: linear-gradient(90deg, #4f46e5, #3b82f6, #22d3ee, #4f46e5);
+	--theme-purple: #7040ad;
+	--theme-purple-soft: #f0eafa;
+	--theme-teal: #0c7580;
+	--theme-pink: #a92772;
+	--theme-pink-soft: #fbe8f3;
+	--theme-orange: #a34813;
+	--theme-orange-soft: #fff0e2;
+	/* Sidebar reference material shared by the shell and embedded systems. */
+	--lg-surface: linear-gradient(155deg, #ffffffed, #e5eff9c9 78%, #f8fcffed);
+	--lg-pill: linear-gradient(175deg, #d0dfed, var(--theme-surface) 24%, #e5eff8 85%, #f7fbff);
+	--lg-edge: #c4d5e5;
+	--lg-rim: inset 0 1px 0 var(--theme-border), inset 0 -1px 1px #6487a51c, 0 3px 9px #234b7814;
+	--lg-hover: #c6dff44a;
+	--lg-ink: var(--theme-text);
+	--lg-muted: var(--theme-muted);
+	--lg-search: var(--theme-wash);
+	--lg-ruby: linear-gradient(165deg, var(--theme-danger-soft), var(--theme-surface));
+	--lg-red: var(--theme-danger);
+	--rfs-lg-wave-edge: #557f9b42;
+	--rfs-lg-wave-ink: #6b9fbb12;
+	--rfs-lg-tab-track: var(--lg-edge);
+	--rfs-lg-tab-surface: var(--lg-surface);
+	--rfs-lg-tab-active: var(--lg-pill);
+	--rfs-lg-tab-hover: var(--lg-pill);
+	--theme-primary: var(--theme-accent);
+	--theme-primary-hover: color-mix(in srgb, var(--theme-primary) 78%, black);
+	--theme-primary-glass: linear-gradient(165deg, var(--theme-primary), var(--theme-primary-hover));
+	--theme-link: color-mix(in srgb, var(--theme-primary) 87%, black);
+	--purchase-primary: var(--theme-primary);
+	--purchase-ink: var(--theme-link);
+	--purchase-tint: var(--theme-tint);
+	--orders-primary: color-mix(in srgb, var(--theme-primary) 78%, #626262);
+	--orders-ink: color-mix(in srgb, var(--theme-link) 83%, #626262);
+	--orders-tint: color-mix(
+		in srgb,
+		var(--orders-primary) 12%,
+		var(--theme-surface)
+	);
+	--store-primary: color-mix(in srgb, var(--theme-primary) 76%, #484848);
+	--store-ink: color-mix(in srgb, var(--theme-link) 78%, #484848);
+	--store-tint: color-mix(
+		in srgb,
+		var(--store-primary) 17%,
+		var(--theme-surface)
+	);
+}
+
+/* Premium Obsidian Dark Theme */
+
+:root:is([data-night], :has(> body.dark)) {
+	--theme-canvas: #111827;
+	--theme-surface: #1c2532;
+	--theme-wash: #222e3d;
+	--theme-text: #f1f5f9;
+	--theme-muted: #a6b4c6;
+	--theme-border: #364354;
+	--theme-tint: #2b394b;
+	--theme-highlight: #303e50;
+	--theme-table-head: #263241;
+	--theme-primary: var(--theme-accent);
+	--theme-primary-hover: color-mix(in srgb, var(--theme-accent) 85%, white);
+	--theme-link: color-mix(in srgb, var(--theme-accent) 55%, white);
+	--orders-ink: var(--theme-link);
+	--store-ink: var(--theme-link);
+	color-scheme: dark;
+	--theme-success: #8bdfb5;
+	--theme-connection-green: #4ade80;
+	--theme-connection-red: #fb7185;
+	--theme-success-soft: #163c30;
+	--theme-danger: #ffb2bf;
+	--theme-danger-soft: #4b2735;
+	--theme-warning: #f4cd7c;
+	--theme-warning-soft: #443820;
+	--theme-info: #9bc8ff;
+	--theme-info-soft: #233c5d;
+	--theme-purple: #d3b2fa;
+	--theme-purple-soft: #392c50;
+	--theme-teal: #78d4de;
+	--theme-pink: #f6b0d6;
+	--theme-pink-soft: #492e40;
+	--theme-orange: #ffc192;
+	--theme-orange-soft: #463325;
+	--lg-surface: linear-gradient(155deg, #273344e8, #17212ee8 78%, #263342e8);
+	--lg-pill: linear-gradient(175deg, #46566b, #303e50 24%, #243142 85%, #354459);
+	--lg-edge: #435368;
+	--lg-rim: inset 0 1px 0 var(--theme-border), inset 0 -1px 1px #8baac81c, 0 3px 9px #00000030;
+	--lg-hover: #8baac812;
+	--rfs-lg-wave-edge: #8baac849;
+	--rfs-lg-wave-ink: #7aa8d10f;
+}
+
+[data-system="purchase"] {
+	--system-primary: var(--purchase-primary);
+	--system-ink: var(--purchase-ink);
+	--system-tint: var(--purchase-tint);
+}
+
+[data-system="orders"] {
+	--system-primary: var(--orders-primary);
+	--system-ink: var(--orders-ink);
+	--system-tint: var(--orders-tint);
+}
+
+[data-system="store"] {
+	--system-primary: var(--store-primary);
+	--system-ink: var(--store-ink);
+	--system-tint: var(--store-tint);
+}
+
+/* Clip the browser's autofill paint instead of covering the input material
+   with an opaque inset shadow. The input's border/focus animation stays intact. */
+@media screen {
+ a[data-rfs-copyright] {color: inherit; text-decoration: none; cursor: pointer; transition: color 150ms;}
+ a[data-rfs-copyright]:hover {text-decoration: underline;}
+ :root input {caret-color: var(--theme-text);}
+ /* Existing glass inputs use important background shorthands, which also reset
+    background-clip. Only the autofill paint clip needs to override them. */
+ :root input:autofill {background-clip: text !important; color: var(--autofill-text, var(--theme-text)); caret-color: var(--autofill-text, var(--theme-text));}
+ :root input:-webkit-autofill {-webkit-background-clip: text !important; -webkit-text-fill-color: var(--autofill-text, var(--theme-text)); caret-color: var(--autofill-text, var(--theme-text));}
+ :root {scrollbar-color: var(--theme-muted) var(--theme-wash);}
+ ::-webkit-scrollbar-track {background: var(--theme-wash);}
+ ::-webkit-scrollbar-thumb {background: var(--theme-border);}
+ ::-webkit-scrollbar-thumb:hover {background: var(--theme-muted);}
+}

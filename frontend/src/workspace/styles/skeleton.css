@@ -1,0 +1,90 @@
+.loading-block,
+.loading-layout::before,
+.loading-layout::after,
+.loading-row .loading-block {
+  background-color: color-mix(in srgb, var(--theme-muted, #466455) 16%, var(--theme-surface, #f2fbf2));
+  background-image: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--theme-surface, #f2fbf2) 55%, transparent) 50%, transparent 75%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.45s ease-in-out infinite;
+}
+
+.loading-block {
+  display: inline-block;
+  width: 4em;
+  max-width: 100%;
+  height: .85em;
+  border-radius: 5px;
+}
+
+.loading-row .loading-block {
+  display: block;
+  width: 68%;
+  min-width: 24px;
+  height: .82rem;
+  border-radius: 5px;
+}
+
+.loading-row:nth-child(even) .loading-block,
+.loading-row td:nth-child(3n) .loading-block {
+  width: 48%;
+}
+
+.loading-layout {
+  display: grid;
+  place-content: start stretch;
+  gap: 16px;
+  padding: clamp(14px, 3vw, 28px);
+  min-height: 290px;
+}
+
+.loading-layout::before,
+.loading-layout::after {
+  content: "";
+  display: block;
+  border-radius: 10px;
+}
+
+.loading-layout::before {
+  width: min(38%, 230px);
+  height: 22px;
+}
+
+.loading-layout::after {
+  height: 220px;
+  mask-image: linear-gradient(black 0 58px, transparent 58px 72px, black 72px 91px, transparent 91px 109px, black 109px 128px, transparent 128px 146px, black 146px 165px, transparent 165px 183px, black 183px 202px, transparent 202px);
+}
+
+.full { position: relative; }
+.workspace-loading {
+  position: absolute;
+  inset: 47px 0 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--theme-surface);
+  pointer-events: none;
+}
+
+@keyframes skeleton-sweep {
+  from { background-position: 110% 0; }
+  to { background-position: -110% 0; }
+}
+
+[data-system="store"] .loading-row .loading-block {
+  animation: skeleton-reveal 0s 180ms backwards, skeleton-sweep 1.45s ease-in-out infinite;
+}
+
+@keyframes skeleton-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-block,
+  .loading-layout::before,
+  .loading-layout::after,
+  .loading-row .loading-block { animation: none; }
+  [data-system="store"] .loading-row .loading-block {
+    animation: skeleton-reveal 0s 180ms backwards;
+  }
+}

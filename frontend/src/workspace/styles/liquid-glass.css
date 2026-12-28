@@ -1,0 +1,80 @@
+/* Shared cursor refraction and edge ripple. Text and icons are never filtered. */
+@property --rfs-lg-ripple { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --rfs-lg-ripple-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@media screen {
+ :is([data-rfs-admin-root],dialog[data-rfs-admin-modal],[data-rfs-actions]) :is(.rfs-card,.rfs-button,.rfs-control,.rfs-input-group,.rfs-search,.rfs-tabs) {box-shadow:var(--lg-rim)!important;}
+ /* Explicit custom-menu hooks also cover menus outside the React root. */
+ html body :is([data-rfs-glass-menu],[class*="-filter-panel"],[class*="-columns-panel"],[class$="-filter"],[data-slot="select-content"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="popover-content"],[role="listbox"],[role="menu"]) {
+  background: var(--lg-surface) !important;
+  color: var(--theme-text); border-color: var(--lg-edge); box-shadow: var(--lg-rim);
+ }
+ html body :is([data-rfs-glass-option],[role="option"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]):is(:hover,[data-highlighted],[aria-selected="true"],[data-selected="true"]):not([data-disabled],[aria-disabled="true"]) {
+  background: var(--lg-pill) !important; color: var(--theme-text); box-shadow: inset 0 1px 0 var(--lg-edge);
+ }
+ [data-rfs-glass-menu] {animation: rfs-lg-menu-in 140ms ease-out;}
+ /* Progressive enhancement keeps native select/change/keyboard semantics.
+    Unsupported browsers retain the existing native picker and theme colors. */
+ @supports (appearance: base-select) and selector(select::picker(select)) {
+  html body select:not([multiple],[size]),html body select:not([multiple],[size])::picker(select) {appearance: base-select;}
+  html body select:not([multiple],[size])::picker(select) {
+   background: var(--lg-surface); color: var(--theme-text); border: 1px solid var(--lg-edge);
+   border-radius: 8px; box-shadow: var(--lg-rim); padding: 4px;
+   max-block-size: min(320px,65dvh); overflow: auto; font: inherit;
+  }
+  html body select:not([multiple],[size]) option {
+   background: transparent !important; color: var(--theme-text); border-radius: 5px;
+  }
+  html body select:not([multiple],[size]) option:is(:hover,:focus,:checked) {background: var(--lg-pill) !important;}
+  html body select::picker-icon {color: var(--theme-muted);}
+ }
+ /* Detected Tailwind tab groups share the same hover for either state. */
+ html body #root .rfs-lg-tab-group > button:hover:not(:disabled,[aria-disabled="true"]) {
+  background: var(--lg-pill); color: var(--theme-text); border-color: var(--lg-edge); box-shadow: var(--lg-rim);
+ }
+ html body :is([data-slot="select-content"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="popover-content"],[role="listbox"],[role="menu"]) {
+  background: var(--lg-surface); color: var(--theme-text); border-color: var(--lg-edge); box-shadow: var(--lg-rim);
+ }
+ /* Radix keeps closing content mounted until this animation completes.
+    Opacity preserves its positioning transforms and collision handling. */
+ :is([data-slot="select-content"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="popover-content"])[data-state="open"] {animation: rfs-lg-menu-in 140ms ease-out;}
+ :is([data-slot="select-content"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="popover-content"])[data-state="closed"] {animation: rfs-lg-menu-out 100ms ease-in;}
+ @keyframes rfs-lg-menu-in {from {opacity: 0;} to {opacity: 1;}}
+ @keyframes rfs-lg-menu-out {from {opacity: 1;} to {opacity: 0;}}
+ .rfs-lg-relative {position: relative;}
+ .rfs-lg-hover {isolation: isolate; --rfs-lg-x: 50%; --rfs-lg-y: 50%;}
+ .rfs-lg-hover.rfs-lg-before::before,
+ .rfs-lg-hover.rfs-lg-after::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: inherit; background: var(--rfs-lg-wave-ink);
+  box-shadow: inset 0 1px 0 var(--rfs-lg-wave-edge), inset 0 -1px 0 var(--rfs-lg-wave-edge);
+  -webkit-backdrop-filter: url('#rfs-lg-refraction');
+  backdrop-filter: url('#rfs-lg-refraction');
+  /* Orthogonal masks follow the cursor without an oval highlight. */
+  -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--rfs-lg-x) - 65px - var(--rfs-lg-ripple)), #000 calc(var(--rfs-lg-x) - 18px), #000 calc(var(--rfs-lg-x) + 18px), transparent calc(var(--rfs-lg-x) + 65px + var(--rfs-lg-ripple))), linear-gradient(180deg, transparent calc(var(--rfs-lg-y) - 32px - var(--rfs-lg-ripple-y)), #000 calc(var(--rfs-lg-y) - 8px), #000 calc(var(--rfs-lg-y) + 8px), transparent calc(var(--rfs-lg-y) + 32px + var(--rfs-lg-ripple-y)));
+  mask-image: linear-gradient(90deg, transparent calc(var(--rfs-lg-x) - 65px - var(--rfs-lg-ripple)), #000 calc(var(--rfs-lg-x) - 18px), #000 calc(var(--rfs-lg-x) + 18px), transparent calc(var(--rfs-lg-x) + 65px + var(--rfs-lg-ripple))), linear-gradient(180deg, transparent calc(var(--rfs-lg-y) - 32px - var(--rfs-lg-ripple-y)), #000 calc(var(--rfs-lg-y) - 8px), #000 calc(var(--rfs-lg-y) + 8px), transparent calc(var(--rfs-lg-y) + 32px + var(--rfs-lg-ripple-y)));
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+  animation: rfs-lg-ripple 1.75s ease-in-out infinite;
+ }
+ @keyframes rfs-lg-ripple {
+  0%,100% {--rfs-lg-ripple: 0px; --rfs-lg-ripple-y: 0px;}
+  50% {--rfs-lg-ripple: 8px; --rfs-lg-ripple-y: 3px;}
+ }
+ .rfs-lg-switch {
+  position: fixed; z-index: 2147483000; pointer-events: none; box-sizing: border-box;
+  border: 1px solid var(--rfs-lg-wave-edge); border-radius: 10px; background: transparent;
+  box-shadow: inset 0 -1px 1px var(--rfs-lg-wave-edge); transform-origin: center; opacity: 0;
+ }
+ .rfs-lg-switch[hidden],.rfs-lg-defs[hidden] {display: none;}
+ .rfs-lg-defs {position: fixed; width: 0; height: 0; overflow: hidden; pointer-events: none;}
+ /* Firefox retains the tinted moving edge when SVG backdrop filtering is unavailable. */
+ @supports not (backdrop-filter: url('#rfs-lg-refraction')) {
+  .rfs-lg-hover.rfs-lg-before::before,.rfs-lg-hover.rfs-lg-after::after {backdrop-filter: none;}
+ }
+ @media (prefers-reduced-motion: reduce),(hover: none),(pointer: coarse) {
+  .rfs-lg-hover.rfs-lg-before::before,.rfs-lg-hover.rfs-lg-after::after,.rfs-lg-switch {display: none; animation: none;}
+ }
+ @media (prefers-reduced-motion: reduce) {
+  [data-rfs-glass-menu] {animation: none;}
+  :is([data-slot="select-content"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="popover-content"])[data-state] {animation: none;}
+ }
+}

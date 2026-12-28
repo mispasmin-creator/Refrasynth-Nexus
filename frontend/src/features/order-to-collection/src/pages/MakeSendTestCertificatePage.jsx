@@ -1,0 +1,923 @@
+import LoadingRows from "../components/common/LoadingRows";
+import React, {
+	useState,
+	useEffect,
+	useMemo,
+	useRef,
+	useLayoutEffect,
+} from "react";
+import { api } from "../services/api";
+import StageDateCell from "../components/common/StageDateCell";
+import Modal from "../components/common/Modal";
+import ExportButton from "../components/common/ExportButton";
+import FileUploader from "../components/common/FileUploader";
+import {
+	Search,
+	RefreshCw,
+	Package,
+	CheckCircle2,
+	AlertCircle,
+	BadgeCheck,
+	Eye,
+	FileText,
+	ExternalLink,
+} from "lucide-react";
+import usePagination from "../hooks/usePagination";
+import Pagination from "../components/common/Pagination";
+
+const compactText = (value, maxWidth, fullTitle) => {
+	const text =
+		String(value ?? "")
+			.replace(/\s+/g, " ")
+			.trim() || "—";
+	return (
+		<div
+			title={fullTitle || text}
+			style={{
+				whiteSpace: "nowrap",
+				width: "max-content",
+				maxWidth,
+				overflow: "hidden",
+				textOverflow: "ellipsis",
+			}}
+		>
+			{text}
+		</div>
+	);
+};
+
+function LgstBadges({ values, emptyLabel = "—" }) {
+	const [expanded, setExpanded] = useState(false);
+	const ids = values.filter(Boolean);
+	const hasMore = ids.length > 5;
+	const first = hasMore ? ids.slice(0, 4) : ids;
+	const renderBadge = (id, i) => (
+		<span
+			key={`${id}-${i}`}
+			className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-mono font-semibold whitespace-nowrap text-center"
+		>
+			{id}
+		</span>
+	);
+
+	if (!ids.length) {
+		return (
+			<span className="text-amber-600 text-[11px] font-medium">
+				{emptyLabel}
+			</span>
+		);
+	}
+
+	return (
+		<div
+			className="grid w-max gap-1"
+			style={{
+				gridTemplateColumns: `repeat(${Math.min(5, ids.length)}, max-content)`,
+			}}
+		>
+			{first.map(renderBadge)}
+			{hasMore && (
+				<button
+					type="button"
+					aria-expanded={expanded}
+					onClick={() => setExpanded((prev) => !prev)}
+					className="cursor-pointer inline-flex items-center justify-center px-2 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100 whitespace-nowrap"
+				>
+					{expanded ? "Show Less ▲" : `+${ids.length - 4} More ▼`}
+				</button>
+			)}
+			{hasMore &&
+				expanded &&
+				ids.slice(4).map((id, i) => renderBadge(id, i + 4))}
+		</div>
+	);
+}
+
+const fmtQty = (n) => {
+	const num = Number(n) || 0;
+	return Number.isInteger(num) ? String(num) : num.toFixed(2);
+};
+
+export default function MakeSendTestCertificatePage() {
+	const [orders, setOrders] = useState([]);
+	const [loading, setLoading] = useState(true);
+	const [syncing, setSyncing] = useState(false);
+	const [error, setError] = useState("");
+	const [successNotice, setSuccessNotice] = useState("");
+	const [searchQuery, setSearchQuery] = useState("");
+	const [statusTab, setStatusTab] = useState(window.initialTab("Pending")); // 'Pending' | 'History'
+
+	const [dispatchEntries, setDispatchEntries] = useState([]);
+	const [billingEntries, setBillingEntries] = useState([]);
+
+	// Modal State
+	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [activeBatch, setActiveBatch] = useState(null);
+	const [submitting, setSubmitting] = useState(false);
+	const [tcCopies, setTcCopies] = useState({});
+	const [tcCopiesBatch, setTcCopiesBatch] = useState(null);
+
+	// View Modal State
+	const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+	const [viewBatch, setViewBatch] = useState(null);
+
+	const fetchAllData = async (showSync = false) => {
+		if (showSync) setSyncing(true);
+		else setLoading(true);
+		setError("");
+		try {
+			const [ordersRes, dispatchRes, billingRes] = await Promise.all([
+				api.getOrders(),
+				api.getDispatchEntries(),
+				api.getLogisticsEntries(),
+			]);
+
+			if (ordersRes && ordersRes.success && Array.isArray(ordersRes.data)) {
+				setOrders(ordersRes.data);
+			} else {
+				setError(
+					ordersRes?.error || "Could not fetch orders from Google Sheets.",
+				);
+			}
+
+			if (
+				dispatchRes &&
+				dispatchRes.success &&
+				Array.isArray(dispatchRes.data)
+			) {
+				setDispatchEntries(dispatchRes.data);
+			}
+
+			if (billingRes && billingRes.success && Array.isArray(billingRes.data)) {
+				setBillingEntries(billingRes.data);
+			}
+		} catch (err) {
+			setError(err.message || "Error fetching data.");
+		} finally {
+			setLoading(false);
+			setSyncing(false);
+		}
+	};
+
+	useEffect(() => {
+		fetchAllData();
+	}, []);
+
+	const notifySuccess = (msg) => {
+		setSuccessNotice(msg);
+		setTimeout(() => setSuccessNotice(""), 4500);
+	};
+
+	// Quick lookups
+	const orderByDoNumber = useMemo(() => {
+		const map = {};
+		orders.forEach((o) => {
+			const key = (o.doNumber || "").trim().toLowerCase();
+			if (key) map[key] = o;
+		});
+		return map;
+	}, [orders]);
+
+	const dispatchByDNumber = useMemo(() => {
+		const map = {};
+		dispatchEntries.forEach((e) => {
+			const key = (e.dNumber || "").trim().toLowerCase();
+			if (key) map[key] = e;
+		});
+		return map;
+	}, [dispatchEntries]);
+
+	// Only Billing rows that already completed Sales Form 3 are eligible here.
+	// Test Certificate now comes before Entry In Bilty in the workflow.
+	const enrichedBillingEntries = useMemo(() => {
+		return billingEntries
+			.filter((e) => e.lgstNo && e.salesFormActual)
+			.map((e) => {
+				const dispatch =
+					dispatchByDNumber[(e.dispatchNo || "").trim().toLowerCase()];
+				const order = orderByDoNumber[(e.doNumber || "").trim().toLowerCase()];
+				return {
+					...e,
+					qtyToBeDispatched: dispatch?.qtyToBeDispatched || "",
+					dateOfDispatch: dispatch?.dateOfDispatch || "",
+					typeOfMeasurement: order?.typeOfMeasurement || "",
+					partyPoNo: order?.partyPoNo || "",
+					partyPoDate: order?.partyPoDate || "",
+					partyNames: order?.partyNames || e.partyName || "",
+				};
+			});
+	}, [billingEntries, dispatchByDNumber, orderByDoNumber]);
+
+	// Group into the same shipment batches used across every earlier stage
+	const batches = useMemo(() => {
+		const groups = [];
+		const indexByKey = {};
+		enrichedBillingEntries.forEach((entry) => {
+			// From this stage onward, Bill No. is the real shipment boundary — if
+			// several LGST batches were invoiced together under one bill, they
+			// travel on one bilty and should be actioned together here. Fall back
+			// to LGST No. only for the rare entry with no bill number yet.
+			const key = entry.billNo
+				? `bill:${String(entry.billNo).trim().toLowerCase()}`
+				: `lgst:${String(entry.lgstNo ?? "")
+						.trim()
+						.toLowerCase()}`;
+			if (indexByKey[key] === undefined) {
+				indexByKey[key] = groups.length;
+				groups.push({ key, entries: [entry] });
+			} else {
+				groups[indexByKey[key]].entries.push(entry);
+			}
+		});
+		return groups;
+	}, [enrichedBillingEntries]);
+
+	const isBatchDone = (batch) =>
+		batch.entries.every((e) => Boolean(e.tcActual));
+
+	const filteredBatches = useMemo(() => {
+		return batches.filter((batch) => {
+			const done = isBatchDone(batch);
+			if (statusTab === "Pending" && done) return false;
+			if (statusTab === "History" && !done) return false;
+
+			const q = searchQuery.toLowerCase();
+			if (!q) return true;
+			return batch.entries.some(
+				(e) =>
+					(e.doNumber && e.doNumber.toLowerCase().includes(q)) ||
+					(e.partyPoNo && e.partyPoNo.toLowerCase().includes(q)) ||
+					(e.partyNames && e.partyNames.toLowerCase().includes(q)) ||
+					(e.productName && e.productName.toLowerCase().includes(q)),
+			);
+		});
+	}, [batches, statusTab, searchQuery]);
+
+	const pg = usePagination(filteredBatches, `${statusTab}|${searchQuery}`);
+	const tableScrollRef = useRef(null);
+	const VISIBLE_ROWS = 8;
+
+	useLayoutEffect(() => {
+		const container = tableScrollRef.current;
+		const table = container?.querySelector("table");
+		if (!table) return;
+		const updateHeight = () => {
+			const rows = Array.from(table.querySelectorAll("tbody > tr"));
+			if (loading || rows.length <= VISIBLE_ROWS) {
+				container.style.removeProperty("max-height");
+				container.style.removeProperty("height");
+				return;
+			}
+			const height =
+				rows[VISIBLE_ROWS - 1].getBoundingClientRect().bottom -
+				table.getBoundingClientRect().top;
+			container.style.setProperty(
+				"max-height",
+				`${Math.ceil(height)}px`,
+				"important",
+			);
+			container.style.setProperty(
+				"height",
+				`${Math.ceil(height)}px`,
+				"important",
+			);
+			container.style.setProperty("overflow-y", "auto", "important");
+		};
+		updateHeight();
+		const observer = new ResizeObserver(updateHeight);
+		observer.observe(table);
+		table
+			.querySelectorAll("thead, tbody > tr")
+			.forEach((row) => observer.observe(row));
+		return () => observer.disconnect();
+	}, [statusTab, pg.pageItems, loading]);
+
+	const pendingCount = useMemo(
+		() => batches.filter((b) => !isBatchDone(b)).length,
+		[batches],
+	);
+	const completedCount = useMemo(
+		() => batches.filter((b) => isBatchDone(b)).length,
+		[batches],
+	);
+
+	const buildExportRows = () =>
+		filteredBatches.flatMap((batch) =>
+			batch.entries.map((e) => ({
+				"DO-Delivery Order No.": e.doNumber,
+				"Bill Number": e.billNo,
+				"Party PO No": e.partyPoNo,
+				"Party Names": e.partyNames,
+				"Product Name": e.productName,
+				Qty: e.qtyToBeDispatched,
+				"LGST No.": e.lgstNo,
+				"Tc Copy": e.tcCopy,
+				Status: e.tcActual ? "Done" : "Pending",
+			})),
+		);
+
+	const handleOpenModal = (batch) => {
+		setActiveBatch(batch);
+		setTcCopies({});
+		setIsModalOpen(true);
+	};
+
+	const handleOpenView = (batch) => {
+		setViewBatch(batch);
+		setIsViewModalOpen(true);
+	};
+
+	const handleSubmit = async () => {
+		if (!activeBatch) return;
+		if (activeBatch.entries.some((e) => !e.tcActual && !tcCopies[e.rowIndex])) {
+			alert("Please upload the Test Certificate copy for every pending item.");
+			return;
+		}
+		setSubmitting(true);
+		try {
+			const now = new Date();
+			const pad = (n) => String(n).padStart(2, "0");
+			const istTime = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+			const pending = activeBatch.entries.filter((e) => !e.tcActual);
+			if (pending.length === 0) {
+				alert("All products in this shipment are already done.");
+				setSubmitting(false);
+				return;
+			}
+
+			const results = await Promise.all(
+				pending.map((e) =>
+					api.updateBillingFields(e.rowIndex, {
+						"Actual 6": istTime,
+						"Tc Copy": tcCopies[e.rowIndex],
+					}),
+				),
+			);
+			const failed = results.find((r) => !r || !r.success);
+
+			if (!failed) {
+				const doNumbers = pending.map((e) => e.doNumber).join(", ");
+				notifySuccess(`Test Certificate recorded for ${doNumbers}!`);
+
+				setBillingEntries((prev) =>
+					prev.map((e) =>
+						pending.some((p) => p.rowIndex === e.rowIndex)
+							? { ...e, tcActual: istTime, tcCopy: tcCopies[e.rowIndex] }
+							: e,
+					),
+				);
+
+				setIsModalOpen(false);
+			} else {
+				alert(failed.error || "Failed to update Billing sheet");
+			}
+		} catch (err) {
+			alert(err.message || "Error saving Test Certificate entry");
+		} finally {
+			setSubmitting(false);
+		}
+	};
+
+	return (
+		<div className="h-full min-w-0 flex flex-col bg-slate-50 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+			{/* ── Sticky Page Header + Alerts + Filters ── */}
+			<div className="shrink-0 space-y-3">
+				<div className="flex items-center justify-between">
+					<div className="flex items-center gap-3">
+						<div className="p-2 rounded-xl bg-blue-600 text-white shadow-sm">
+							<BadgeCheck className="w-5 h-5" />
+						</div>
+						<div>
+							<h1 className="text-lg font-bold text-slate-800">
+								Make & Send Test Certificate
+							</h1>
+							<p className="text-xs text-slate-500">
+								{pendingCount} pending shipment{pendingCount === 1 ? "" : "s"} •
+								Shipments with Sales Form 3 done
+							</p>
+						</div>
+					</div>
+				</div>
+
+				{successNotice && (
+					<div className="flex items-center gap-2 px-4 py-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 font-medium">
+						<CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+						{successNotice}
+					</div>
+				)}
+				{error && (
+					<div className="flex items-center gap-2 px-4 py-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
+						<AlertCircle className="w-4 h-4 shrink-0" /> {error}
+					</div>
+				)}
+
+				<div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center flex-wrap xl:flex-nowrap gap-2.5">
+					<div className="relative flex-1 min-w-[180px]">
+						<Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+						<input
+							type="text"
+							placeholder="Search DO, PO, Party, Product..."
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							className="w-full h-9 pl-8 pr-3 border border-slate-200 rounded-lg text-xs text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+						/>
+					</div>
+
+					<div className="flex items-center gap-1 h-9 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-semibold shrink-0">
+						<button
+							type="button"
+							hidden={!window.allowedTab("Pending")}
+							onClick={() => setStatusTab("Pending")}
+							className={`cursor-pointer px-3 py-1 rounded-md whitespace-nowrap transition-all ${
+								statusTab === "Pending"
+									? "bg-white text-amber-600 shadow-xs font-bold"
+									: "text-slate-600 hover:text-slate-900"
+							}`}
+						>
+							Pending ({pendingCount})
+						</button>
+						<button
+							type="button"
+							hidden={!window.allowedTab("History")}
+							onClick={() => setStatusTab("History")}
+							className={`cursor-pointer px-3 py-1 rounded-md whitespace-nowrap transition-all ${
+								statusTab === "History"
+									? "bg-white text-emerald-600 shadow-xs font-bold"
+									: "text-slate-600 hover:text-slate-900"
+							}`}
+						>
+							History ({completedCount})
+						</button>
+					</div>
+					<div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+						<div className="flex items-center [&_button]:h-9 [&_button]:px-3 [&_button]:py-1.5 [&_button]:text-xs [&_button]:rounded-lg [&_svg]:w-3.5 [&_svg]:h-3.5">
+							<ExportButton
+								getRows={buildExportRows}
+								filename="Send Test Certificate"
+							/>
+						</div>
+						<button
+							type="button"
+							data-workspace-refresh onClick={() => fetchAllData(true)}
+							disabled={syncing || loading}
+							className="cursor-pointer inline-flex flex-nowrap items-center justify-center gap-1 min-w-max.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
+						>
+							<RefreshCw
+								className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
+							/>
+							{syncing ? "Syncing..." : "Refresh"}
+						</button>
+					</div>
+				</div>
+			</div>
+
+			{/* ── Table ──────────────────────────────────────────────────────── */}
+			<div className="shrink-0 min-h-0 min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col p-2">
+				<div
+					key={statusTab}
+					ref={tableScrollRef}
+					className="shrink-0 min-h-0 min-w-0 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				>
+					<table className="w-full text-left text-xs text-slate-600 border-collapse [&_td]:!whitespace-nowrap [&_th]:!whitespace-nowrap [&_td]:!px-1.5 [&_th]:!px-1.5 [&_td:not([colspan])]:!py-1 [&_th]:!py-2 [&_td]:align-middle">
+						<thead className="sticky top-0 bg-slate-100 z-20 shadow-xs border-b border-slate-300 font-semibold text-slate-700 uppercase tracking-wider text-[11px]">
+							<tr>
+								<th className="sticky left-0 bg-slate-100 z-30 px-3.5 py-3 text-center whitespace-nowrap border-r border-slate-200 shadow-xs">
+									Action
+								</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">
+									DO-Delivery Order No.
+								</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">Bill Number</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">PARTY PO NO</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">Party Names</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">Product Name</th>
+								<th className="px-3.5 py-3 whitespace-nowrap text-right">
+									Qty
+								</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">LGST No.</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">Tc Copy</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">Status</th>
+								<th className="px-3.5 py-3 whitespace-nowrap">Planned Date</th>
+								{statusTab === "History" && (
+									<th className="px-3.5 py-3 whitespace-nowrap">Actual Date</th>
+								)}
+							</tr>
+						</thead>
+						<tbody className="bg-white">
+							{loading ? (
+								<LoadingRows columns={11 + (statusTab === "History" ? 1 : 0)} />
+							) : filteredBatches.length === 0 ? (
+								<tr>
+									<td
+										colSpan={11 + (statusTab === "History" ? 1 : 0)}
+										className="py-16 text-center text-slate-400"
+									>
+										<Package className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+										<h3 className="text-sm font-semibold text-slate-700">
+											No shipments in this stage
+										</h3>
+										<p className="text-xs text-slate-400 mt-1">
+											{statusTab === "Pending"
+												? "Shipments with Sales Form 3 done will appear here."
+												: "No shipments match your filter."}
+										</p>
+									</td>
+								</tr>
+							) : (
+								pg.pageItems.map((batch) => {
+									const primary = batch.entries[0];
+									const isMulti = batch.entries.length > 1;
+									const doNumbers = batch.entries
+										.map((e) => e.doNumber)
+										.filter(Boolean)
+										.join(", ");
+									const productNames = batch.entries
+										.map((e) => e.productName)
+										.filter(Boolean);
+									const totalQty = batch.entries.reduce(
+										(sum, e) => sum + (parseFloat(e.qtyToBeDispatched) || 0),
+										0,
+									);
+									const lgstNos = [
+										...new Set(
+											batch.entries.map((e) => e.lgstNo).filter(Boolean),
+										),
+									];
+									const done = isBatchDone(batch);
+
+									return (
+										<tr
+											key={batch.key}
+											className="group odd:bg-white even:bg-[var(--theme-wash,#F4F7FB)] hover:bg-[var(--theme-wash,#EEF2F7)] transition-colors [&>td]:[box-shadow:inset_0_-0.5px_0_#DBE2EA]"
+										>
+											<td className="sticky left-0 bg-white group-even:bg-[var(--theme-wash,#F4F7FB)] group-hover:bg-[var(--theme-wash,#EEF2F7)] z-10 px-3 py-2 text-center whitespace-nowrap border-r border-slate-200">
+												<div className="flex items-center justify-center gap-1">
+													<button
+														type="button"
+														onClick={() => handleOpenView(batch)}
+														title={
+															isMulti
+																? `View all ${batch.entries.length} products`
+																: "View Full Details"
+														}
+														className="cursor-pointer p-0.5 shrink-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors relative"
+													>
+														<Eye className="w-4 h-4" />
+														{isMulti && (
+															<span className="absolute -top-1 -right-1 flex items-center justify-center w-3.5 h-3.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full">
+																{batch.entries.length}
+															</span>
+														)}
+													</button>
+													{done ? (
+														<span className="inline-flex items-center gap-1 px-2.5 py-1.5 whitespace-nowrap shrink-0 text-[11px] font-semibold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+															<CheckCircle2 className="w-3.5 h-3.5" />
+															Completed
+														</span>
+													) : (
+														<button
+															type="button"
+															onClick={() => handleOpenModal(batch)}
+															className="inline-flex items-center gap-1 px-2.5 py-1.5 whitespace-nowrap shrink-0 text-[11px] font-semibold rounded-lg shadow-sm hover:shadow-md transition-all bg-blue-600 hover:bg-blue-700 text-white"
+														>
+															<BadgeCheck className="w-3.5 h-3.5" />
+															Send TC
+														</button>
+													)}
+												</div>
+											</td>
+
+											<td
+												className="px-3.5 py-3 whitespace-nowrap font-mono font-bold text-indigo-600"
+												title={isMulti ? doNumbers : undefined}
+											>
+												{isMulti
+													? `${primary.doNumber} +${batch.entries.length - 1}`
+													: primary.doNumber || "—"}
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap font-mono text-slate-700">
+												{compactText(primary.billNo, 180)}
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap font-semibold text-slate-800">
+												{compactText(primary.partyPoNo, 180)}
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap font-semibold text-slate-800">
+												{compactText(primary.partyNames, 220)}
+											</td>
+											<td
+												className="px-3.5 py-3 whitespace-nowrap text-slate-700"
+												title={isMulti ? productNames.join(", ") : undefined}
+											>
+												{compactText(
+													isMulti
+														? `${batch.entries.length} products`
+														: primary.productName,
+													220,
+													isMulti ? productNames.join(", ") : undefined,
+												)}
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap text-right text-slate-800">
+												{fmtQty(totalQty)}
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap">
+												<LgstBadges values={lgstNos} />
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap">
+												{batch.entries.some((e) => e.tcCopy) ? (
+													<button
+														type="button"
+														onClick={() => setTcCopiesBatch(batch)}
+														className="text-indigo-600 hover:text-indigo-800 underline"
+													>
+														TC Copies (
+														{batch.entries.filter((e) => e.tcCopy).length})
+													</button>
+												) : (
+													"—"
+												)}
+											</td>
+											<td className="px-3.5 py-3 whitespace-nowrap">
+												{done ? (
+													<span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+														Done
+													</span>
+												) : (
+													<span className="text-amber-600 font-medium text-[11px]">
+														Pending
+													</span>
+												)}
+											</td>
+											<StageDateCell
+												tab={statusTab}
+												planned={batch.entries.map((e) => e.tcPlanned)}
+												actual={batch.entries.map((e) => e.tcActual)}
+											/>
+										</tr>
+									);
+								})
+							)}
+						</tbody>
+					</table>
+				</div>
+				<div className="shrink-0 bg-white pt-2">
+					<Pagination {...pg} />
+				</div>
+			</div>
+
+			{/* ── Make & Send Test Certificate Modal ──────────────────────────── */}
+			{isModalOpen &&
+				activeBatch &&
+				(() => {
+					const primary = activeBatch.entries[0];
+					const isMulti = activeBatch.entries.length > 1;
+
+					return (
+						<Modal
+							isOpen={isModalOpen}
+							onClose={() => setIsModalOpen(false)}
+							title={`Send Test Certificate — ${primary.doNumber || ""}${isMulti ? ` + ${activeBatch.entries.length - 1} more` : ""}`}
+							maxWidth="max-w-2xl"
+						>
+							<div className="space-y-5">
+								<div className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-700 font-medium">
+									<CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
+									Upload a separate TC for each pending item. Save will complete
+									all pending items in this shipment.
+								</div>
+
+								<div>
+									<p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+										Products In This Shipment ({activeBatch.entries.length})
+									</p>
+									<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+										{activeBatch.entries.map((e, idx) => (
+											<div
+												key={e.rowIndex ?? idx}
+												className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50"
+											>
+												<p className="text-xs font-semibold text-slate-800">
+													{e.productName || "Product"}
+													<span className="ml-1.5 font-mono font-normal text-indigo-600">
+														({e.doNumber} / {e.lgstNo})
+													</span>
+												</p>
+												<p className="text-[11px] text-slate-400">
+													{fmtQty(e.qtyToBeDispatched)}{" "}
+													{e.typeOfMeasurement || "MT"}
+													{e.tcActual && (
+														<span className="ml-1.5 text-emerald-600 font-semibold">
+															— Already done
+														</span>
+													)}
+												</p>
+												<div className="mt-3">
+													{e.tcActual ? (
+														e.tcCopy && (
+															<a
+																href={e.tcCopy}
+																target="_blank"
+																rel="noopener noreferrer"
+																className="text-xs text-indigo-600 underline"
+															>
+																View saved TC
+															</a>
+														)
+													) : (
+														<fieldset disabled={submitting}>
+															<FileUploader
+																label="Test Certificate Copy"
+																value={tcCopies[e.rowIndex] || ""}
+																onChange={(url) =>
+																	setTcCopies((prev) => ({
+																		...prev,
+																		[e.rowIndex]: url,
+																	}))
+																}
+																accept="image/*,application/pdf"
+																required
+															/>
+														</fieldset>
+													)}
+												</div>
+											</div>
+										))}
+									</div>
+								</div>
+
+								<div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+									<button
+										type="button"
+										onClick={() => setIsModalOpen(false)}
+										className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg"
+									>
+										Close
+									</button>
+									<button
+										type="button"
+										disabled={
+											submitting ||
+											activeBatch.entries.some(
+												(e) => !e.tcActual && !tcCopies[e.rowIndex],
+											)
+										}
+										onClick={handleSubmit}
+										className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+									>
+										{submitting ? "Saving..." : "Save"}
+									</button>
+								</div>
+							</div>
+						</Modal>
+					);
+				})()}
+
+			{/* ── View Details Modal (Read-Only) ──────────────────────────────── */}
+			{tcCopiesBatch && (
+				<Modal
+					isOpen={Boolean(tcCopiesBatch)}
+					onClose={() => setTcCopiesBatch(null)}
+					title={`TC Copies — ${tcCopiesBatch.entries[0].billNo || tcCopiesBatch.entries[0].lgstNo || ""}`}
+					maxWidth="max-w-2xl"
+				>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+						{tcCopiesBatch.entries
+							.filter((e) => e.tcCopy)
+							.map((e) => (
+								<a
+									key={e.rowIndex}
+									href={e.tcCopy}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="block rounded-xl border border-slate-200 overflow-hidden hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-indigo-600"
+								>
+									<div className="relative h-40 bg-slate-50 flex items-center justify-center">
+										<FileText
+											className="w-10 h-10 text-slate-400"
+											aria-hidden="true"
+										/>
+										<img
+											src={e.tcCopy}
+											alt={`TC for ${e.productName || e.doNumber}`}
+											loading="lazy"
+											className="absolute inset-0 w-full h-full object-contain bg-slate-50"
+											onError={(event) => {
+												event.currentTarget.style.display = "none";
+											}}
+										/>
+									</div>
+									<div className="p-3 space-y-1">
+										<p className="text-xs font-semibold text-slate-800">
+											{e.productName || "Product"}
+										</p>
+										<p className="text-[11px] text-slate-500">
+											{e.doNumber} / {e.lgstNo}
+										</p>
+										<span className="inline-flex items-center gap-1 text-xs text-indigo-600">
+											Open TC in new tab{" "}
+											<ExternalLink className="w-3 h-3" aria-hidden="true" />
+										</span>
+									</div>
+								</a>
+							))}
+					</div>
+				</Modal>
+			)}
+
+			{isViewModalOpen &&
+				viewBatch &&
+				(() => {
+					const primary = viewBatch.entries[0];
+					const isMulti = viewBatch.entries.length > 1;
+
+					return (
+						<Modal
+							isOpen={isViewModalOpen}
+							onClose={() => setIsViewModalOpen(false)}
+							title={`Shipment Details — ${primary.doNumber || ""}${isMulti ? ` + ${viewBatch.entries.length - 1} more` : ""}`}
+							maxWidth="max-w-2xl"
+						>
+							<div className="space-y-5">
+								<div className="grid grid-cols-2 gap-x-6 gap-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs">
+									<div>
+										<p className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold mb-0.5">
+											DO Number{isMulti ? "s" : ""}
+										</p>
+										<p className="font-bold text-indigo-600 font-mono text-sm">
+											{viewBatch.entries.map((e) => e.doNumber).join(", ") ||
+												"—"}
+										</p>
+									</div>
+									<div>
+										<p className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold mb-0.5">
+											Party PO No.
+										</p>
+										<p className="font-semibold text-slate-800">
+											{primary.partyPoNo || "—"}
+										</p>
+									</div>
+									<div>
+										<p className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold mb-0.5">
+											Party Name
+										</p>
+										<p className="font-semibold text-slate-800">
+											{primary.partyNames || "—"}
+										</p>
+									</div>
+									<div className="col-span-2">
+										<p className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold mb-1">
+											Product{isMulti ? `s (${viewBatch.entries.length})` : ""}
+										</p>
+										<div className="space-y-1">
+											{viewBatch.entries.map((e, idx) => (
+												<p key={e.rowIndex ?? idx} className="text-slate-700">
+													<span className="font-mono font-bold text-indigo-600 mr-1.5">
+														{e.doNumber}
+													</span>
+													{e.productName || "—"} — {fmtQty(e.qtyToBeDispatched)}{" "}
+													({e.lgstNo})
+													{e.tcActual && (
+														<span className="ml-1.5 text-emerald-600 font-semibold">
+															Done: {e.tcActual}
+														</span>
+													)}
+												</p>
+											))}
+										</div>
+									</div>
+									{viewBatch.entries.some((e) => e.tcCopy) && (
+										<div className="col-span-2">
+											<p className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold mb-0.5">
+												Test Certificate
+											</p>
+											<button
+												type="button"
+												onClick={() => {
+													setIsViewModalOpen(false);
+													setTcCopiesBatch(viewBatch);
+												}}
+												className="text-indigo-600 hover:text-indigo-800 underline"
+											>
+												TC Copies (
+												{viewBatch.entries.filter((e) => e.tcCopy).length})
+											</button>
+										</div>
+									)}
+								</div>
+
+								<div className="flex justify-end pt-2 border-t border-slate-100">
+									<button
+										type="button"
+										onClick={() => setIsViewModalOpen(false)}
+										className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+									>
+										Close
+									</button>
+								</div>
+							</div>
+						</Modal>
+					);
+				})()}
+		</div>
+	);
+}

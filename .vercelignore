@@ -1,0 +1,9 @@
+.env
+.env.*
+.local/
+.git/
+node_modules/
+tests/
+*.log
+*.csv
+*.xlsx

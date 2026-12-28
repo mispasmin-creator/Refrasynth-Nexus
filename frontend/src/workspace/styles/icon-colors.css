@@ -1,0 +1,179 @@
+@media screen {
+	:root {
+		--icon-blue: var(--theme-info);
+		--icon-violet: var(--theme-purple);
+		--icon-teal: var(--theme-teal);
+		--icon-orange: var(--theme-orange);
+		--icon-pink: var(--theme-pink);
+		--icon-green: var(--theme-success);
+		--icon-red: var(--theme-danger);
+	}
+
+	:is(
+		.lucide-layout-dashboard,
+		.lucide-grid-2x2,
+		.lucide-grid-2-x-2,
+		.lucide-panel-left,
+		.lucide-search,
+		.lucide-scan-search,
+		.lucide-filter,
+		.lucide-list-filter,
+		.lucide-eye,
+		.lucide-external-link,
+		.lucide-plus,
+		.lucide-book-open-check,
+		.lucide-banknote,
+		.lucide-landmark,
+		.lucide-indian-rupee
+	) {
+		--icon-tone: var(--icon-blue);
+	}
+
+	:is(
+		.lucide-file-text,
+		.lucide-file-plus,
+		.lucide-file-plus-2,
+		.lucide-file-spreadsheet,
+		.lucide-clipboard,
+		.lucide-clipboard-list,
+		.lucide-flask-conical,
+		.lucide-database,
+		.lucide-layers,
+		.lucide-chart-no-axes-column,
+		.lucide-chart-column,
+		.lucide-bar-chart,
+		.lucide-bar-chart-2,
+		.lucide-bar-chart-3,
+		.lucide-trending-up,
+		.lucide-chart-pie
+	) {
+		--icon-tone: var(--icon-violet);
+	}
+
+	:is(
+		.lucide-truck,
+		.lucide-package-check,
+		.lucide-folder,
+		.lucide-folder-open,
+		.lucide-warehouse,
+		.lucide-upload,
+		.lucide-upload-cloud,
+		.lucide-cloud-upload,
+		.lucide-download,
+		.lucide-refresh-cw,
+		.lucide-rotate-ccw,
+		.lucide-shield-check,
+		.lucide-shield-user
+	) {
+		--icon-tone: var(--icon-teal);
+	}
+
+	:is(
+		.lucide-package,
+		.lucide-box,
+		.lucide-boxes,
+		.lucide-shopping-bag,
+		.lucide-shopping-cart,
+		.lucide-store,
+		.lucide-clock,
+		.lucide-timer,
+		.lucide-history,
+		.lucide-calendar,
+		.lucide-calendar-days,
+		.lucide-alert-triangle,
+		.lucide-triangle-alert
+	) {
+		--icon-tone: var(--icon-orange);
+	}
+
+	:is(
+		.lucide-user,
+		.lucide-user-round,
+		.lucide-users,
+		.lucide-users-round,
+		.lucide-user-round-plus,
+		.lucide-user-cog,
+		.lucide-settings,
+		.lucide-sliders-horizontal,
+		.lucide-pencil,
+		.lucide-pencil-line,
+		.lucide-camera
+	) {
+		--icon-tone: var(--icon-pink);
+	}
+
+	:is(
+		.lucide-check,
+		.lucide-check-check,
+		.lucide-check-circle,
+		.lucide-circle-check,
+		.lucide-check-circle-2,
+		.lucide-circle-check-big,
+		.lucide-clipboard-check,
+		.lucide-badge-check,
+		.lucide-square-check,
+		.lucide-save
+	) {
+		--icon-tone: var(--icon-green);
+	}
+
+	:is(
+		.lucide-trash,
+		.lucide-trash-2,
+		.lucide-delete,
+		.lucide-log-out,
+		.lucide-circle-alert,
+		.lucide-alert-circle,
+		.lucide-circle-x,
+		.lucide-x-circle,
+		.lucide-package-x,
+		.lucide-file-x
+	) {
+		--icon-tone: var(--icon-red);
+	}
+
+	/* Keep explicit status colors, disabled controls and on-button contrast. */
+	svg.lucide:not(
+			:where(
+				[class*="text-white"],
+				[class*="text-emerald-"],
+				[class*="text-green-"],
+				[class*="text-amber-"],
+				[class*="text-yellow-"],
+				[class*="text-orange-"],
+				[class*="text-rose-"],
+				[class*="text-red-"],
+				[class*="text-destructive"],
+				.intro *,
+				#sidebar *,
+				.solid *,
+				.welcome button *,
+				.danger *,
+				.text-white *,
+				:is(
+						.bg-blue-600,
+						.bg-indigo-600,
+						.bg-emerald-600,
+						.bg-red-600,
+						.bg-primary
+					)
+					*,
+				button:is(
+						:disabled,
+						[aria-disabled="true"],
+						[aria-selected="true"],
+						[data-state="active"],
+						.bg-blue-500,
+						.bg-blue-600,
+						.bg-indigo-500,
+						.bg-indigo-600,
+						.bg-emerald-600,
+						.bg-red-600,
+						.bg-primary
+					)
+					*
+			)
+		) {
+		color: var(--icon-tone, revert-layer);
+	}
+}

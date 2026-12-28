@@ -1,0 +1,135 @@
+{
+  "orders/arrange-logistics": [
+    "Pending",
+    "History"
+  ],
+  "orders/check-for-delivery": [
+    "Pending",
+    "History"
+  ],
+  "orders/dispatch-planning": [
+    "Pending",
+    "History"
+  ],
+  "orders/entry-in-bilty": [
+    "Pending",
+    "History"
+  ],
+  "orders/full-kitting": [
+    "Pending",
+    "History"
+  ],
+  "orders/load-material": [
+    "Pending",
+    "History"
+  ],
+  "orders/make-invoice": [
+    "Pending",
+    "History"
+  ],
+  "orders/make-send-test-certificate": [
+    "Pending",
+    "History"
+  ],
+  "orders/material-return": [
+    "Pending",
+    "History"
+  ],
+  "orders/order-cancel": [
+    "Pending",
+    "History"
+  ],
+  "orders/orders": [
+    "Pending",
+    "Complete"
+  ],
+  "orders/party-get-report": [
+    "Pending",
+    "History"
+  ],
+  "orders/received-accounts": [
+    "Pending",
+    "History"
+  ],
+  "orders/sales-form-3": [
+    "Pending",
+    "History"
+  ],
+  "orders/weighment-entry": [
+    "Pending",
+    "History"
+  ],
+  "purchase/approvals": [
+    "pending",
+    "history"
+  ],
+  "purchase/bilty": [
+    "pending",
+    "history"
+  ],
+  "purchase/lab-testing": [
+    "pending",
+    "history"
+  ],
+  "purchase/deliveries": [
+    "orders",
+    "history"
+  ],
+  "purchase/material-receipt": [
+    "pending",
+    "history"
+  ],
+  "store/approve-indent": [
+    "pending",
+    "history"
+  ],
+  "store/create-indent": [
+    "pending",
+    "history"
+  ],
+  "store/Full-Kiting": [
+    "pending",
+    "history"
+  ],
+  "store/get-lift": [
+    "pending",
+    "history"
+  ],
+  "store/hod-store-check": [
+    "pending",
+    "history"
+  ],
+  "store/Issue-data": [
+    "pending",
+    "history"
+  ],
+  "store/pending-poss": [
+    "pending",
+    "history",
+    "complete"
+  ],
+  "store/Quality-Check-In-Received-Item": [
+    "pending",
+    "history"
+  ],
+  "store/management-approval": [
+    "pending",
+    "history"
+  ],
+  "store/Send-Debit-Note": [
+    "pending",
+    "history"
+  ],
+  "store/store-in": [
+    "pending",
+    "history"
+  ],
+  "store/technical-approval": [
+    "pending",
+    "history"
+  ],
+  "store/vendor-rate-update": [
+    "pending",
+    "history"
+  ]
+}

@@ -1,0 +1,91 @@
+.orders-shortcuts {
+  padding: clamp(14px, 1.5vw, 20px);
+  border: 1px solid var(--theme-border, #dfe9e2);
+  border-radius: 16px;
+  background: var(--theme-surface, #fff);
+}
+
+.orders-shortcuts__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--theme-link, #146741);
+}
+
+.orders-shortcuts__heading h2 {
+  color: var(--theme-text, #192d25);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.orders-shortcuts__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  gap: 10px;
+}
+
+.orders-shortcut {
+  --shortcut-accent: var(--theme-link, #146741);
+  display: flex;
+  min-height: 108px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 12px;
+  border: 1px solid var(--theme-border, #dfe9e2);
+  border-radius: 12px;
+  background: var(--theme-wash, #f4f8f5);
+  color: var(--theme-text, #192d25);
+}
+
+.orders-shortcut[data-tone="review"] { --shortcut-accent: var(--icon-violet, #6650a7); }
+.orders-shortcut[data-tone="transport"] { --shortcut-accent: var(--icon-teal, #13726b); }
+.orders-shortcut[data-tone="invoice"] { --shortcut-accent: var(--icon-blue, #335b9d); }
+.orders-shortcut[data-tone="cancel"] { --shortcut-accent: var(--icon-red, #a0444c); }
+
+.orders-shortcut:hover {
+  background: var(--theme-tint, #e5f6ec);
+  border-color: color-mix(in srgb, var(--shortcut-accent) 30%, var(--theme-border, #dfe9e2));
+}
+
+.orders-shortcut:focus-visible {
+  outline: 2px solid var(--theme-link, #146741);
+  outline-offset: 2px;
+}
+
+.orders-shortcut__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.orders-shortcut__icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--shortcut-accent) 12%, var(--theme-surface, #fff));
+  color: var(--shortcut-accent);
+}
+
+.orders-shortcut__arrow,
+.orders-shortcut__detail {
+  color: var(--theme-muted, #566b61);
+}
+
+.orders-shortcut__title {
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.orders-shortcut__detail {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.orders-shortcut[data-positive="true"] .orders-shortcut__detail {
+  color: var(--theme-text, #192d25);
+  font-weight: 600;
+}

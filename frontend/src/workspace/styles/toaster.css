@@ -1,0 +1,101 @@
+html:root {
+  --toastify-color-light: var(--theme-surface);
+  --toastify-color-dark: var(--theme-surface);
+  --toastify-text-color-light: var(--theme-text);
+  --toastify-text-color-dark: var(--theme-text);
+  --toastify-color-success: var(--theme-success);
+  --toastify-color-error: var(--theme-danger);
+  --toastify-color-warning: var(--theme-warning);
+  --toastify-color-info: var(--theme-info);
+  --toastify-toast-width: 340px;
+  --toastify-toast-min-height: 64px;
+  --toastify-toast-bd-radius: 12px;
+  --toastify-font-family: 'Segoe UI', sans-serif;
+}
+
+html body .Toastify__toast {
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  border: 1px solid var(--theme-border);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+html body .Toastify__progress-bar {
+  height: 4px;
+  background: none;
+  opacity: 1;
+}
+/* Toastify owns the scale/dismissal animation and its hover pause. Animate
+   only the painted child so duration, remaining progress and focus pause agree. */
+html body .Toastify__progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--toast-gradient, var(--theme-toast-info));
+  background-size: 300% 100%;
+  animation: toast-gradient-flow 2s linear infinite;
+  animation-play-state: inherit;
+}
+html body .Toastify__progress-bar--success {--toast-gradient: var(--theme-toast-success);}
+html body .Toastify__progress-bar--error {--toast-gradient: var(--theme-toast-error);}
+html body .Toastify__progress-bar--warning {--toast-gradient: var(--theme-toast-warning);}
+html body .Toastify__progress-bar--info {--toast-gradient: var(--theme-toast-info);}
+html body .Toastify__progress-bar--wrp {height: 4px;}
+html body .Toastify__progress-bar--bg {background: var(--theme-border); opacity: .35;}
+@keyframes toast-gradient-flow {
+  from {background-position: 100% 0;}
+  to {background-position: 0% 0;}
+}
+
+html body .Toastify__close-button {
+  color: var(--theme-muted);
+  opacity: 0.65;
+}
+
+.Toastify__close-button:hover {
+  opacity: 1;
+}
+
+.fms-toast-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--theme-text);
+}
+
+.fms-toast-description {
+  font-size: 12px;
+  color: var(--theme-muted);
+  margin-top: 5px;
+}
+
+.fms-toast-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fms-toast-action {
+  background: var(--theme-primary);
+  color: var(--theme-on-primary);
+  border: none;
+  border-radius: 5px;
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-inline-start: 8px;
+}
+html body .Toastify__toast-container--top-right {
+  top: 8px;
+  right: 8px;
+  width: min(var(--toastify-toast-width), calc(100vw - 16px));
+}
+@media (prefers-reduced-motion: reduce) {
+ /* Keep animation-end events: Toastify uses them to begin and finish dismissal. */
+ html body .Toastify__toast {animation-duration: 1ms; transition-duration: 1ms;}
+ html body .Toastify__progress-bar::after {animation: none;}
+}

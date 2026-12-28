@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+/* Purchase uses the same brand tokens for backgrounds and text utilities.
+   Give text its readable theme ink without changing filled action buttons. */
+@media screen {
+  :root[data-system="purchase"] body :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-indigo-500, .text-indigo-600, .text-indigo-700, .text-indigo-800, .text-sky-600, .text-sky-700) {
+    color: var(--theme-link);
+  }
+  :root[data-system="purchase"] body :is(.text-rose-500, .text-rose-600, .text-rose-700) {
+    color: var(--theme-danger);
+  }
+}
+
+@theme inline {
+  /* Keep Tailwind utilities aligned with the product colour system. */
+  --color-slate-50: var(--surface-2);
+  --color-slate-100: var(--surface-3);
+  --color-slate-200: var(--border);
+  --color-slate-300: var(--border-strong);
+  --color-slate-400: var(--text-3);
+  --color-slate-500: var(--text-3);
+  --color-slate-600: var(--text-2);
+  --color-slate-700: var(--text-2);
+  --color-slate-800: var(--text);
+  --color-slate-900: var(--text);
+
+  --color-indigo-50: var(--accent-soft);
+  --color-indigo-100: var(--accent-soft);
+  --color-indigo-200: var(--border-strong);
+  --color-indigo-500: var(--accent);
+  --color-indigo-600: var(--accent);
+  --color-indigo-700: var(--accent-ink);
+  --color-indigo-800: var(--accent-ink);
+  --color-indigo-900: var(--accent-ink);
+
+  --color-rose-50: var(--red-soft);
+  --color-rose-100: var(--red-soft);
+  --color-rose-200: var(--red);
+  --color-rose-500: var(--red);
+  --color-rose-600: var(--red);
+  --color-rose-700: var(--red-ink);
+  --color-rose-800: var(--red-ink);
+
+  --color-amber-50: var(--amber-soft);
+  --color-amber-100: var(--amber-soft);
+  --color-amber-200: var(--amber);
+  --color-amber-500: var(--amber);
+  --color-amber-600: var(--amber-ink);
+  --color-amber-700: var(--amber-ink);
+  --color-amber-800: var(--amber-ink);
+
+  --color-emerald-50: var(--green-soft);
+  --color-emerald-100: var(--green-soft);
+  --color-emerald-200: var(--green);
+  --color-emerald-500: var(--green);
+  --color-emerald-600: var(--green-ink);
+  --color-emerald-700: var(--green-ink);
+  --color-emerald-800: var(--green-ink);
+
+  --color-sky-50: var(--sky-soft);
+  --color-sky-100: var(--sky-soft);
+  --color-sky-200: var(--sky);
+  --color-sky-500: var(--sky);
+  --color-sky-600: var(--sky-ink);
+  --color-sky-700: var(--sky-ink);
+
+  --color-blue-50: var(--blue-soft);
+  --color-blue-100: var(--blue-soft);
+  --color-blue-200: var(--blue);
+  --color-blue-500: var(--blue);
+  --color-blue-600: var(--blue);
+  --color-blue-700: var(--blue-ink);
+
+  --color-pink-50: var(--pink-soft);
+  --color-pink-100: var(--pink-soft);
+  --color-pink-500: var(--pink);
+  --color-pink-600: var(--pink);
+  --color-pink-700: var(--pink-ink);
+
+  --color-orange-50: var(--orange-soft);
+  --color-orange-100: var(--orange-soft);
+  --color-orange-500: var(--orange);
+  --color-orange-600: var(--orange);
+  --color-orange-700: var(--orange-ink);
+}
+
+@layer base {
+  :root {
+    /* Canvas and surfaces */
+    --bg: #f6f7ff;
+    --surface: #ffffff;
+    --surface-2: #f8f9ff;
+    --surface-3: #eef0fb;
+    --border: #e6e8f5;
+    --border-strong: #d3d7ec;
+
+    /* Text */
+    --text: #1c1b3a;
+    --text-2: #55587a;
+    --text-3: #8286a6;
+
+    /* Brand */
+    --accent: #5b4de0;
+    --accent-hover: #4a3dc9;
+    --accent-soft: #eeecff;
+    --accent-ink: #4a3dc9;
+    --on-accent: #ffffff;
+
+    /* Status palette */
+    --pink: #ec4899;
+    --pink-soft: #ffe8f4;
+    --pink-ink: #be1f74;
+    --orange: #f97316;
+    --orange-soft: #ffeedd;
+    --orange-ink: #b9500a;
+    --sky: #0ea5e9;
+    --sky-soft: #def4ff;
+    --sky-ink: #0a6a9c;
+    --red: #ef4444;
+    --red-soft: #ffe6e6;
+    --red-ink: #b42323;
+    --amber: #f59e0b;
+    --amber-soft: #fff3d6;
+    --amber-ink: #8f5b00;
+    --green: #10b981;
+    --green-soft: #d9f8ec;
+    --green-ink: #0a7a56;
+    --blue: #3b82f6;
+    --blue-soft: #e3eeff;
+    --blue-ink: #1d4fb8;
+
+    /* Sidebar */
+    --sidebar-bg: #ffffff;
+    --sidebar-text: #5b5f80;
+    --sidebar-hover: #f3f2ff;
+    --sidebar-active-start: #eeecff;
+    --sidebar-active-end: #fde9f6;
+    --sidebar-active-text: #4a3dc9;
+
+    /* Elevation, focus and shape */
+    --shadow-sm: 0 1px 2px rgba(60, 52, 140, 0.06);
+    --shadow-card: 0 1px 2px rgba(60, 52, 140, 0.05), 0 10px 28px -14px rgba(60, 52, 140, 0.22);
+    --shadow-modal: 0 24px 64px -16px rgba(60, 52, 140, 0.35);
+    --focus-ring: 0 0 0 3px rgba(91, 77, 224, 0.25);
+    --radius-card: 16px;
+    --radius-control: 10px;
+    --radius-pill: 9999px;
+
+    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-sans);
+    letter-spacing: -0.015em;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-3);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3);
+}
+
+@utility shadow-2xs {
+  box-shadow: var(--shadow-sm);
+}
+
+@utility shadow-xs {
+  box-shadow: var(--shadow-card);
+}
+
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+@utility shadow-modal {
+  box-shadow: var(--shadow-modal);
+}
+
+/* Purchase Table Theme Consistency */
+
+#root .rfs-purchase-table {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+#root .rfs-purchase-table thead th {
+  background-color: var(--theme-table-head) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+#root .rfs-purchase-table tbody tr:nth-child(odd) > td {
+  background-color: var(--surface) !important;
+}
+
+#root .rfs-purchase-table tbody tr:nth-child(even) > td {
+  background-color: var(--surface-2) !important;
+}
+
+#root .rfs-purchase-table tbody tr:hover > td {
+  background-color: var(--surface-3) !important;
+}
+
+#root .rfs-purchase-table tbody td {
+  border-color: var(--border) !important;
+}
