@@ -34,33 +34,108 @@ import {
 import { save, state, request } from "../../shared/account.js";
 import { allowed, permissionGrants } from "../../shared/access.js";
 import { renderAvatar } from "../../shared/avatar.js";
-import {toast, ToastContainer} from 'react-toastify';
-import {notify, installNotifications, sessionExtensionNotice} from '../../shared/notifications.js';
-import {closeUserViewTab, createViewExpiryWarnings} from '../../shared/session-monitor.js';
+import { toast, ToastContainer } from "react-toastify";
+import {
+	notify,
+	installNotifications,
+	sessionExtensionNotice,
+} from "../../shared/notifications.js";
+import {
+	closeUserViewTab,
+	createViewExpiryWarnings,
+} from "../../shared/session-monitor.js";
 
 function WorkspaceToasts() {
-	const [dark, setDark] = useState(() => document.body.classList.contains('dark'));
+	const [dark, setDark] = useState(() =>
+		document.body.classList.contains("dark"),
+	);
 	useEffect(() => {
-		const observer = new MutationObserver(() => setDark(document.body.classList.contains('dark')));
-		observer.observe(document.body, {attributes:true, attributeFilter:['class']});
+		const observer = new MutationObserver(() =>
+			setDark(document.body.classList.contains("dark")),
+		);
+		observer.observe(document.body, {
+			attributes: true,
+			attributeFilter: ["class"],
+		});
 		return () => observer.disconnect();
 	}, []);
-	return <ToastContainer position="top-right" limit={4} autoClose={4000} theme={dark?'dark':'light'} closeOnClick pauseOnHover />;
+	return (
+		<ToastContainer
+			position="top-right"
+			limit={4}
+			autoClose={4000}
+			theme={dark ? "dark" : "light"}
+			closeOnClick
+			pauseOnHover
+		/>
+	);
 }
-let toastRoot;
-installNotifications(({message, type, title, action, ...options}) => {
-	if (!toastRoot) {
-		const host = document.createElement('div');
-		host.setAttribute('data-workspace-toasts', '');
-		document.body.append(host);
-		toastRoot = createRoot(host);
-		toastRoot.render(<WorkspaceToasts />);
-	}
-	const toastId = options.toastId || type + ':' + message;
-	if (toast.isActive(toastId)) return;
-	const content = title || action ? <div>{title && <div className="fms-toast-title">{title}</div>}<div className={title ? 'fms-toast-description' : undefined}>{message}</div>{action && <button className="fms-toast-action" onClick={action.onClick}>{action.label}</button>}</div> : message;
-	(toast[type === 'warning' ? 'warn' : type] || toast.info)(content, {...options, toastId});
-});
+let toastRoot, toastHost;
+function raiseWorkspaceToasts(closingDialog) {
+	if (!toastHost) return;
+	const dialog = [...document.querySelectorAll("dialog[open]")]
+		.filter((item) => item !== closingDialog)
+		.at(-1);
+	const parent = dialog || document.body;
+	// Native modal dialogs sit above every z-index. A manual popover inside the
+	// active dialog keeps notifications visible and interactive in the top layer.
+	if (
+		typeof toastHost.showPopover === "function" &&
+		toastHost.matches(":popover-open")
+	)
+		toastHost.hidePopover();
+	if (toastHost.parentElement !== parent) parent.append(toastHost);
+	if (typeof toastHost.showPopover === "function") toastHost.showPopover();
+}
+installNotifications(
+	({ message, type, title, action, bullets, ...options }) => {
+		if (!toastRoot) {
+			const host = document.createElement("div");
+			host.setAttribute("data-workspace-toasts", "");
+			if (typeof host.showPopover === "function")
+				host.setAttribute("popover", "manual");
+			document.body.append(host);
+			toastHost = host;
+			toastRoot = createRoot(host);
+			toastRoot.render(<WorkspaceToasts />);
+		}
+		const toastId = options.toastId || type + ":" + message;
+		if (toast.isActive(toastId)) return;
+		raiseWorkspaceToasts();
+		const content =
+			title || action || bullets?.length ? (
+				<div
+					className={
+						bullets?.length ? "fms-toast-requirements-content" : undefined
+					}
+				>
+					{title && <div className="fms-toast-title">{title}</div>}
+					<div className={title ? "fms-toast-description" : undefined}>
+						{message}
+						{bullets?.length > 0 && (
+							<ul className="fms-toast-bullets">
+								{bullets.map((point) => (
+									<li key={point}>{point}</li>
+								))}
+							</ul>
+						)}
+					</div>
+					{action && (
+						<button className="fms-toast-action" onClick={action.onClick}>
+							{action.label}
+						</button>
+					)}
+				</div>
+			) : (
+				message
+			);
+		(toast[type === "warning" ? "warn" : type] || toast.info)(content, {
+			...options,
+			...(bullets?.length ? { className: "fms-toast-requirements" } : {}),
+			toastId,
+		});
+	},
+);
 
 // Settings retains the original API and permission model. Scoped layout rules
 // protect this feature against global application styles, including portalled dialogs.
@@ -520,6 +595,36 @@ const actions = ["read", "write", "mis", "approve", "delete", "export"];
 const role = (a) =>
 	a.admin ? "Super Admin" : a.systemAdmin ? "Admin" : "User";
 const username = (a) => String(a.username || a.id || "").replace(/^@/, "");
+const userIdPattern = /^[a-zA-Z0-9_.-]{2,48}$/;
+function credentialNotice(field, message) {
+	const userId = field === "username";
+	notify(
+		message || (userId ? "Enter a valid User ID." : "Enter a valid password."),
+		"warning",
+		{
+			title: userId ? "User ID Requirements" : "Password Requirements",
+			bullets: userId
+				? [
+						"User ID Must contain 2–48 characters.",
+						"Allowed characters: A–Z, a–z, 0–9, dot (.), underscore (_) and hyphen (-).",
+						"Spaces and the @ symbol are not allowed. Example: Digeshwar_05",
+						"User ID Must be unique and is not case-sensitive; Digeshwar and digeshwar count as same ID.",
+					]
+				: [
+						"Password Must contain 10–128 characters.",
+						"A password is Required when creating a new user.",
+						"When editing, leave it blank to keep the existing password.",
+					],
+			autoClose: 7000,
+		},
+	);
+}
+function invalidCredential(event) {
+	event.preventDefault();
+	const input = event.currentTarget;
+	if (input.form?.querySelector(":invalid") === input) input.focus();
+	credentialNotice(input.name);
+}
 const protectedUser = (a) => Boolean(a.admin || a.systemAdmin);
 const systemIcon = (m) =>
 	m === "store" ? Warehouse : m === "purchase" ? ShoppingCart : ClipboardCheck;
@@ -743,7 +848,9 @@ function Modal({
 		installAdminStyles();
 		const dialog = ref.current;
 		if (!dialog.open) dialog.showModal();
+		raiseWorkspaceToasts();
 		return () => {
+			raiseWorkspaceToasts(dialog);
 			if (dialog.open) dialog.close();
 		};
 	}, []);
@@ -1370,21 +1477,28 @@ function UserWizard({
 					String(a.name).toLowerCase() === draft.name.trim().toLowerCase(),
 			)
 		)
-			return notify("Enter a unique full name.", 'warning');
+			return notify("Enter a unique full name.", "warning");
 		if (step === 1 || step === 3) {
+			if (!userIdPattern.test(draft.username))
+				return credentialNotice("username");
 			if (
-				!/^[a-zA-Z0-9_.-]{2,48}$/.test(draft.username) ||
 				accounts.some(
 					(a) =>
 						a.id !== original?.id &&
 						username(a).toLowerCase() === draft.username.toLowerCase(),
 				)
 			)
-				return notify("Enter a valid and unique User ID.", 'warning');
+				return credentialNotice(
+					"username",
+					"This User ID already exists. Choose another.",
+				);
 			if (!preview && !original && !draft.password)
-				return notify("Password is required.", 'warning');
-			if (draft.password && draft.password.length < 10)
-				return notify("Password must contain at least 10 characters.", 'warning');
+				return credentialNotice("password", "Password is required.");
+			if (
+				draft.password &&
+				(draft.password.length < 10 || draft.password.length > 128)
+			)
+				return credentialNotice("password");
 		}
 		if (step < 3) return setStep(step + 1);
 		savePending.current = true;
@@ -1541,6 +1655,11 @@ function UserWizard({
 										autoComplete="off"
 										placeholder="Enter username"
 										value={draft.username}
+										onInvalid={invalidCredential}
+										onBlur={(e) => {
+											if (e.target.value && !userIdPattern.test(e.target.value))
+												credentialNotice("username");
+										}}
 										onChange={(e) =>
 											setDraft({ ...draft, username: e.target.value.trim() })
 										}
@@ -1555,6 +1674,11 @@ function UserWizard({
 										autoComplete="new-password"
 										placeholder="At least 10 characters"
 										value={draft.password || ""}
+										onInvalid={invalidCredential}
+										onBlur={(e) => {
+											if (e.target.value && e.target.value.length < 10)
+												credentialNotice("password");
+										}}
 										onChange={(e) =>
 											setDraft({ ...draft, password: e.target.value })
 										}
@@ -1670,7 +1794,7 @@ function Credentials({ account, accounts, preview, onClose, onSaved }) {
 					username(a).toLowerCase() === name.toLowerCase(),
 			)
 		)
-			return notify("Choose a unique username.", 'warning');
+			return notify("Choose a unique username.", "warning");
 		const user = { ...account, username: name };
 		delete user.password;
 		if (draft.password) user.password = draft.password;
@@ -1760,7 +1884,7 @@ function Profile({
 					String(a.name).toLowerCase() === draft.name.trim().toLowerCase(),
 			)
 		)
-			return notify("Choose a unique display name.", 'warning');
+			return notify("Choose a unique display name.", "warning");
 		setBusy(true);
 		try {
 			const result = await save("profile", {
@@ -1783,7 +1907,7 @@ function Profile({
 			file.size > 2000000
 		) {
 			e.target.value = "";
-			return notify("Choose a JPG or PNG under 2 MB.", 'warning');
+			return notify("Choose a JPG or PNG under 2 MB.", "warning");
 		}
 		const reader = new FileReader();
 		reader.onload = () => setDraft((a) => ({ ...a, photo: reader.result }));
@@ -1875,16 +1999,23 @@ function Profile({
 			<div className="rfs-card">
 				<Heading Icon={LockKeyhole}>Update Password</Heading>
 				<form onSubmit={password} data-rfs-form className="rfs-password-form">
-					{!adminView && <Field
-						password
-						label="Current Password"
-						name="current"
-						autoComplete="current-password"
-						placeholder="Enter current password"
-						required
-						disabled={!canPassword}
-					/>}
-					{adminView && <Notice>Set a new password for {active.name}. Their existing password cannot be displayed. Their other login sessions will end.</Notice>}
+					{!adminView && (
+						<Field
+							password
+							label="Current Password"
+							name="current"
+							autoComplete="current-password"
+							placeholder="Enter current password"
+							required
+							disabled={!canPassword}
+						/>
+					)}
+					{adminView && (
+						<Notice>
+							Set a new password for {active.name}. Their existing password
+							cannot be displayed. Their other login sessions will end.
+						</Notice>
+					)}
 					<Field
 						password
 						label="New Password"
@@ -2057,7 +2188,8 @@ function UserDirectory({
 		)
 			return;
 		const tab = window.open("about:blank", "_blank");
-		if (!tab) return notify("Allow pop-ups to open the user dashboard.", 'warning');
+		if (!tab)
+			return notify("Allow pop-ups to open the user dashboard.", "warning");
 		tab.opener = null;
 		try {
 			const result = await openUserSession({ userId: a.id, tab });
@@ -2069,7 +2201,7 @@ function UserDirectory({
 			}
 		} catch (error) {
 			tab.close();
-			notify(error.message, 'error');
+			notify(error.message, "error");
 		}
 	}
 	useEffect(() => {
@@ -2461,7 +2593,11 @@ function UserViewToolbar({ info, account, exitMount }) {
 	const actionPending = useRef(false);
 	const clockVersion = useRef(Number(info.serverNow) || 0);
 	const expiryWarnings = useRef(null);
-	if (!expiryWarnings.current) expiryWarnings.current = createViewExpiryWarnings(sessionStorage, info.id || account?.id);
+	if (!expiryWarnings.current)
+		expiryWarnings.current = createViewExpiryWarnings(
+			sessionStorage,
+			info.id || account?.id,
+		);
 	useEffect(() => {
 		renderAvatar(avatarRef.current, account || { name: accountName });
 	}, [account, accountName]);
@@ -2512,7 +2648,10 @@ function UserViewToolbar({ info, account, exitMount }) {
 					: "normal";
 	useEffect(() => {
 		const warning = expiryWarnings.current(remaining, expiresAt);
-		if (warning) notify(warning, "warning", {toastId: `view-expiry:${info.id || account?.id}:${expiresAt}:${remaining <= 120 ? 2 : 5}`});
+		if (warning)
+			notify(warning, "warning", {
+				toastId: `view-expiry:${info.id || account?.id}:${expiresAt}:${remaining <= 120 ? 2 : 5}`,
+			});
 	}, [remaining, expiresAt]);
 
 	useEffect(() => {
@@ -2525,17 +2664,23 @@ function UserViewToolbar({ info, account, exitMount }) {
 		};
 	}, []);
 	useEffect(() => {
-		const sync = ({detail}) => {
+		const sync = ({ detail }) => {
 			const next = parseViewExpiry(detail?.expiresAt);
 			if (!Number.isFinite(next)) return;
-			if (Number.isFinite(detail.serverNow) && detail.serverNow < clockVersion.current) return;
-			if (Number.isFinite(detail.serverNow)) clockVersion.current = detail.serverNow;
+			if (
+				Number.isFinite(detail.serverNow) &&
+				detail.serverNow < clockVersion.current
+			)
+				return;
+			if (Number.isFinite(detail.serverNow))
+				clockVersion.current = detail.serverNow;
 			setExpiresAt(next);
-			if (Number.isFinite(detail.serverNow)) setClockOffset(detail.serverNow - Date.now());
+			if (Number.isFinite(detail.serverNow))
+				setClockOffset(detail.serverNow - Date.now());
 			setNow(Date.now());
 		};
-		window.addEventListener('workspace:session-updated', sync);
-		return () => window.removeEventListener('workspace:session-updated', sync);
+		window.addEventListener("workspace:session-updated", sync);
+		return () => window.removeEventListener("workspace:session-updated", sync);
 	}, []);
 
 	async function extendView() {
@@ -2556,16 +2701,17 @@ function UserViewToolbar({ info, account, exitMount }) {
 			if (next <= Date.now() + serverOffset)
 				throw Error("The server returned an expired session.");
 			if (state.impersonation) Object.assign(state.impersonation, result);
-			if (Number.isFinite(result.serverNow)) clockVersion.current = result.serverNow;
+			if (Number.isFinite(result.serverNow))
+				clockVersion.current = result.serverNow;
 			setClockOffset(serverOffset);
 			setExpiresAt(next);
 			setNow(Date.now());
 			setMessage("Session updated.");
-			notify('User-view session expiry updated.', 'success');
+			notify("User-view session expiry updated.", "success");
 		} catch (error) {
 			const notice = sessionExtensionNotice(error);
 			setMessage(notice.message);
-			notify(notice.message, notice.type, {title: notice.title});
+			notify(notice.message, notice.type, { title: notice.title });
 		} finally {
 			actionPending.current = false;
 			setBusy(false);
@@ -2584,7 +2730,7 @@ function UserViewToolbar({ info, account, exitMount }) {
 			if (remaining > 0 && error?.status !== 401) {
 				actionPending.current = false;
 				setEnding(false);
-				notify(error?.message || "Unable to exit user view.", 'error');
+				notify(error?.message || "Unable to exit user view.", "error");
 				return;
 			}
 		}
@@ -2669,13 +2815,7 @@ export function setupUserViewToolbar() {
 	const toolbar = document.querySelector("#workspace-toolbar");
 	const searchBox = toolbar?.querySelector(".search");
 	const logout = toolbar?.querySelector("#logout");
-	if (
-		!workspace ||
-		!toolbar ||
-		!searchBox ||
-		!logout
-	)
-		return;
+	if (!workspace || !toolbar || !searchBox || !logout) return;
 
 	installAdminStyles();
 	const mount = document.createElement("div");
@@ -2882,7 +3022,7 @@ export function renderAdmin(props) {
 		if (disposed) return;
 		disposed = true;
 		observer.disconnect();
-		window.removeEventListener('workspace:account-updated', update);
+		window.removeEventListener("workspace:account-updated", update);
 		reactRoot.unmount();
 		mounts.delete(props.root);
 	};
@@ -2892,6 +3032,6 @@ export function renderAdmin(props) {
 	observer.observe(props.root, { childList: true });
 	mounts.set(props.root, cleanup);
 	const update = () => reactRoot.render(<Settings {...props} />);
-	window.addEventListener('workspace:account-updated', update);
+	window.addEventListener("workspace:account-updated", update);
 	reactRoot.render(<Settings {...props} />);
 }
