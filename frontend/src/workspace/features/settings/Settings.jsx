@@ -597,6 +597,20 @@ const role = (a) =>
 	a.admin ? "Super Admin" : a.systemAdmin ? "Admin" : "User";
 const username = (a) => String(a.username || a.id || "").replace(/^@/, "");
 const userIdPattern = /^[a-zA-Z0-9_.-]{2,48}$/;
+const emailPattern = /^[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*@[gG][mM][aA][iI][lL]\.[cC][oO][mM]$/;
+const indianMobilePattern = /^[6-9][0-9]{9}$/;
+const indianMobileError = "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.";
+function indianPhoneValue(value) {
+	return String(value || "").replace(/[\s()-]/g, "").replace(/^\+91(?=[0-9]{10}$)/, "");
+}
+function contactError(key, value, requireEmail = false) {
+	const text = String(value || "").trim();
+	if (key === "email" && ((requireEmail && !text) || (text && !emailPattern.test(text))))
+		return "Enter a valid Gmail address ending exactly with @gmail.com, e.g. name@gmail.com.";
+	if (key === "phone" && text && !indianMobilePattern.test(indianPhoneValue(text)))
+		return indianMobileError;
+	return "";
+}
 function credentialNotice(field, message) {
 	const userId = field === "username";
 	notify(
@@ -792,6 +806,7 @@ function ProfileFields({
 	readOnly = false,
 	full = false,
 	requireEmail = false,
+	onFieldBlur,
 }) {
 	return (
 		<div className="rfs-fields" data-cols={full ? "4" : "3"}>
@@ -810,12 +825,38 @@ function ProfileFields({
 					key={key}
 					label={label}
 					name={key}
-					placeholder={`Enter ${label.toLowerCase()}`}
+					placeholder={key === "phone" ? "10-digit mobile number" : key === "email" ? "name@gmail.com" : `Enter ${label.toLowerCase()}`}
+					prefix={key === "phone" ? "+91" : undefined}
+					aria-label={key === "phone" ? "Phone number, India country code +91" : undefined}
 					type={type}
+					pattern={key === "email" ? emailPattern.source : key === "phone" ? indianMobilePattern.source : undefined}
+					maxLength={key === "phone" ? 10 : key === "email" ? 254 : 80}
+					inputMode={key === "phone" ? "numeric" : key === "email" ? "email" : undefined}
 					required={key === "name" || (requireEmail && key === "email")}
 					readOnly={readOnly}
-					value={draft[key] || ""}
-					onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+					value={key === "phone" ? indianPhoneValue(draft.phone) : draft[key] || ""}
+					onBlur={(e) => {
+						const error = contactError(key, e.target.value, requireEmail);
+						if (error) notify(error, "warning");
+						else onFieldBlur?.(key, e.target.value);
+					}}
+					onInvalid={key === "email" || key === "phone" ? (e) => {
+						e.preventDefault();
+						e.currentTarget.focus();
+						notify(contactError(key, e.currentTarget.value, requireEmail) || "Enter a valid Gmail address ending exactly with @gmail.com.", "warning");
+					} : undefined}
+					onPaste={key === "phone" && !readOnly ? (e) => {
+						e.preventDefault();
+						const pasted = indianPhoneValue(e.clipboardData.getData("text"));
+						const input = e.currentTarget;
+						const next = input.value.slice(0, input.selectionStart ?? 0) + pasted + input.value.slice(input.selectionEnd ?? input.value.length);
+						if (/^[0-9]{0,10}$/.test(next)) setDraft({ ...draft, phone: next });
+						else notify(indianMobileError, "warning");
+					} : undefined}
+					onChange={(e) => {
+						if (key === "phone" && !/^[0-9]{0,10}$/.test(e.target.value)) return;
+						setDraft({ ...draft, [key]: e.target.value });
+					}}
 				/>
 			))}
 			{full && <Field label="Role" value={role(draft)} disabled />}
@@ -1467,18 +1508,26 @@ function UserWizard({
 		},
 		[],
 	);
+	function duplicateProfileField(key, value) {
+		if (key !== "email" && key !== "employee") return false;
+		const normalized = String(value || "").trim().toLowerCase();
+		if (!normalized || !accounts.some((a) =>
+			a.id !== original?.id && String(a[key] || "").trim().toLowerCase() === normalized,
+		)) return false;
+		notify(key === "email"
+			? "This email already belongs to another user. Choose another."
+			: "This Employee ID already exists. Choose another.", "warning");
+		return true;
+	}
 	async function submit(event) {
 		event.preventDefault();
 		if (savePending.current || saving || (step === 3 && preview)) return;
-		if (
-			!draft.name.trim() ||
-			accounts.some(
-				(a) =>
-					a.id !== original?.id &&
-					String(a.name).toLowerCase() === draft.name.trim().toLowerCase(),
-			)
-		)
-			return notify("Enter a unique full name.", "warning");
+		if (!draft.name.trim())
+			return notify("Enter a full name.", "warning");
+		const invalidContact = contactError("email", draft.email, unified) || contactError("phone", draft.phone);
+		if (invalidContact) return notify(invalidContact, "warning");
+		if (duplicateProfileField("email", draft.email) || duplicateProfileField("employee", draft.employee))
+			return;
 		if (step === 1 || step === 3) {
 			if (!userIdPattern.test(draft.username))
 				return credentialNotice("username");
@@ -1636,6 +1685,7 @@ function UserWizard({
 										draft={draft}
 										setDraft={setDraft}
 										requireEmail={unified}
+										onFieldBlur={duplicateProfileField}
 									/>
 								</div>
 								<p className={`${ui.muted} mt-3`}>
@@ -1660,6 +1710,9 @@ function UserWizard({
 										onBlur={(e) => {
 											if (e.target.value && !userIdPattern.test(e.target.value))
 												credentialNotice("username");
+											else if (e.target.value && accounts.some((a) =>
+												a.id !== original?.id && username(a).toLowerCase() === e.target.value.trim().toLowerCase(),
+											)) credentialNotice("username", "This User ID already exists. Choose another.");
 										}}
 										onChange={(e) =>
 											setDraft({ ...draft, username: e.target.value.trim() })
@@ -1877,15 +1930,8 @@ function Profile({
 	async function submit(e) {
 		e.preventDefault();
 		if (connected || busy) return;
-		if (
-			!draft.name.trim() ||
-			accounts.some(
-				(a) =>
-					a.id !== active.id &&
-					String(a.name).toLowerCase() === draft.name.trim().toLowerCase(),
-			)
-		)
-			return notify("Choose a unique display name.", "warning");
+		if (!draft.name.trim())
+			return notify("Enter a full name.", "warning");
 		setBusy(true);
 		try {
 			const result = await save("profile", {
