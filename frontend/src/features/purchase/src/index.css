@@ -1,5 +1,34 @@
 @import "tailwindcss";
 
+/* Match the item grid to the document's 50/50 information panels. */
+[data-po-items] {
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    table-layout: fixed;
+    box-sizing: border-box;
+    border: 0.5px solid #7c8798;
+    margin-top: -0.5px;
+}
+#root table[data-po-items] :is(th, td) {
+    border: 0.5pt solid #7c8798 !important;
+    box-shadow: none !important;
+    position: static !important;
+    display: table-cell !important;
+}
+#root table[data-po-items] :is(thead, tbody, tr) {
+    position: static !important;
+    z-index: auto !important;
+}
+[data-po-items] + div { border-top: 0; }
+[data-po-items] :is(th, td) {
+    width: auto !important;
+    overflow-wrap: anywhere;
+}
+[data-po-items] thead th {
+    font-weight: 700 !important;
+    color: #0f172a !important;
+}
+
 /* Purchase uses the same brand tokens for backgrounds and text utilities.
    Give text its readable theme ink without changing filled action buttons. */
 @media screen {

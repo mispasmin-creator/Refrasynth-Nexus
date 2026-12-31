@@ -31,7 +31,18 @@ export function createDocumentUrls(client) {
   }
  }
  return value=>{
-  const valuePath=String(value||'');
+  let valuePath=String(value||'');
+  // Persisted signed URLs are temporary credentials, not durable document IDs.
+  // Only recover object paths belonging to this configured storage origin.
+  if(/^https?:\/\//i.test(valuePath)){
+   try{
+    const url=new URL(valuePath);
+    const origin=client.supabaseUrl||client.storageUrl?.toString();
+    if(origin&&url.origin===new URL(origin).origin&&url.pathname.startsWith('/storage/v1/object/sign/')){
+     valuePath=decodeURIComponent(url.pathname.slice('/storage/v1/object/sign/'.length));
+    }
+   }catch{return Promise.resolve('');}
+  }
   if(!valuePath||/^https?:\/\//i.test(valuePath))return Promise.resolve(valuePath);
   const separator=valuePath.indexOf('/'),prefix=valuePath.slice(0,separator);
   const hasBucket=['purchase-documents','return-documents','account-documents','debit-notes'].includes(prefix);

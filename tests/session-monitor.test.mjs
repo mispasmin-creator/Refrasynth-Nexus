@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startSessionMonitor, mergeSessionState, closeUserViewTab, createViewExpiryWarnings} from '../frontend/src/workspace/shared/session-monitor.js';
+import {startSessionMonitor, mergeSessionState, closeUserViewTab, createViewExpiryWarnings, userViewReturnLabel} from '../frontend/src/workspace/shared/session-monitor.js';
+
+test('return label follows the session initiator rather than the viewed account role',()=>{
+ assert.equal(userViewReturnLabel({initiatorRole:'super-admin'}),'Back to Super Admin');
+ assert.equal(userViewReturnLabel({initiatorRole:'admin'}),'Back to Admin');
+ assert.equal(userViewReturnLabel({}),'Back to Admin');
+});
 
 test('view expiry warns once at five and two minutes, including across refresh',()=>{
  const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};

@@ -1,5 +1,13 @@
 import {storeReadTables} from './data-access.js'
 
+// Shared role matrix for opening another account's session.
+export function canOpenUserSession(actor,target){
+ if(!actor||!target||actor.disabled||target.disabled||actor.uiPreview||actor.impersonation||actor.id===target.id)return false
+ if(target.admin)return false
+ if(actor.admin)return true
+ return Boolean(actor.systemAdmin&&!target.systemAdmin)
+}
+
 export function permissionGrants(account,key,tab){
  const rights=account.rights||{}
  if(Object.hasOwn(rights,key))return rights[key]

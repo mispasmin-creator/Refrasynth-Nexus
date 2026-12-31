@@ -881,6 +881,19 @@ const CreatePO = () => {
 			toast.error("Select a supplier and at least one item to preview the PO");
 			return;
 		}
+		const invalidDates: string[] = [];
+		for (const [field, label] of [["poDate", "PO Date"], ["deliveryDate", "Delivery Date"]] as const) {
+			if (!Number.isFinite(parseCustomDate(form.getValues(field)).getTime())) {
+				form.setError(field, { type: "manual", message: `Select a valid ${label}.` });
+				invalidDates.push(label);
+			} else {
+				form.clearErrors(field);
+			}
+		}
+		if (invalidDates.length) {
+			toast.error(`Select a valid ${invalidDates.join(" and ")} before previewing.`);
+			return;
+		}
 		setPreviewError("");
 		setPreviewUrl("");
 		setPreviewBusy(true);

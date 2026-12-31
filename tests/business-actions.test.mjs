@@ -12,6 +12,25 @@ const env={PURCHASE_SUPABASE_URL:'https://purchase-fixture.supabase.co',PURCHASE
 const admin={id:'admin',admin:true,unified:true,businessDataAllowed:true,rights:{}}
 const user=rights=>({id:'staff',unified:true,businessDataAllowed:true,rights})
 const source=module=>({base:new URL(env[module.toUpperCase()+'_SUPABASE_URL']),key:'fixture',env})
+test('document renewal sends JSON to Storage and does not reuse expired credentials',async()=>{
+ let calls=0
+ const execute=createBusinessActions(catalog,{environment:()=>env,fetcher:async(url,options)=>{
+  calls++
+  assert.equal(options.method,'POST')
+  assert.equal(options.headers['content-type'],'application/json')
+  assert.deepEqual(JSON.parse(options.body),{expiresIn:3600})
+  assert.equal(url.pathname,'/storage/v1/object/sign/purchase-documents/firm/bill.pdf')
+  assert.equal(url.search,'')
+  return Response.json({signedURL:'/object/sign/purchase-documents/firm/bill.pdf?token=fresh'})
+ }})
+ const input={module:'purchase',page:'/material-receipt',method:'GET',path:'/api/workspace-document?'+new URLSearchParams({url:env.PURCHASE_SUPABASE_URL+'/storage/v1/object/sign/purchase-documents/firm/bill.pdf?token=expired'})}
+ const result=await execute(admin,input)
+ assert.equal(result.status,200)
+ assert.match(Buffer.from(result.body,'base64').toString(),/token=fresh/)
+ await assert.rejects(execute({...admin,businessDataAllowed:false},input),e=>e.status===403)
+ await assert.rejects(execute(admin,{...input,path:input.path.replace('purchase-fixture.supabase.co','foreign.supabase.co')}),e=>e.status===400)
+ assert.equal(calls,1)
+})
 function memoryClient(seed={}){
  const db=structuredClone(seed),writes=[]
  let next=1

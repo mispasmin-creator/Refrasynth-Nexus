@@ -136,6 +136,7 @@ export const CreateKittingModal: React.FC<{
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="create-kitting-title"
+				data-create-kitting=""
 				style={{ fontFamily: "Calibri, Arial, sans-serif" }}
 				className="w-full max-w-[1100px] max-h-[90dvh] flex flex-col overflow-hidden rounded-xl bg-white shadow-xl"
 			>
@@ -287,8 +288,8 @@ export const CreateKittingModal: React.FC<{
 											backgroundColor: footer
 												? "var(--theme-highlight)"
 												: index % 2
-													? alt
-													: bg,
+													? `var(--kitting-row-alt, ${alt})`
+													: `var(--kitting-surface, ${bg})`,
 										}}
 										className={`flex shrink-0 items-center justify-between gap-2 min-w-0 px-2 whitespace-nowrap ${footer ? "h-6 font-bold" : "h-[18px]"}`}
 									>
@@ -322,11 +323,11 @@ export const CreateKittingModal: React.FC<{
 							return (
 								<section
 									key={title}
-									style={{ backgroundColor: bg, borderColor: border }}
+									style={{ backgroundColor: `var(--kitting-surface, ${bg})`, borderColor: `var(--kitting-border, ${border})` }}
 									className="flex min-w-0 flex-col overflow-hidden rounded border"
 								>
 									<div
-										style={{ backgroundColor: head }}
+										style={{ backgroundColor: `var(--kitting-heading, ${head})` }}
 										className="flex h-6 shrink-0 items-center gap-1.5 px-2 text-xs font-bold text-slate-700"
 									>
 										<Icon className="h-3.5 w-3.5 shrink-0" />

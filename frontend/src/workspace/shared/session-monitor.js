@@ -1,4 +1,8 @@
 // One timer and one in-flight verification per window; transient failures retry.
+export function userViewReturnLabel(info) {
+ return info?.initiatorRole === 'super-admin' ? 'Back to Super Admin' : 'Back to Admin';
+}
+
 export function startSessionMonitor({request, state, update, expired, target = window, document: doc = document, interval = 15000}) {
  target.stopWorkspaceSessionMonitor?.();
  let timer, flight, stopped = false;

@@ -1,4 +1,5 @@
 import { closeOnBackdropClick } from "../utils/modal";
+import { printPoDocument } from "../utils/printDocument";
 import { purchaseLogoUrl } from "../utils/branding";
 import React, { useState, useMemo } from "react";
 import { PaginatedTable } from "../components/PaginatedTable";
@@ -1522,7 +1523,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({
 							<div className="flex items-center gap-2">
 								<button
 									type="button"
-									onClick={() => window.print()}
+									onClick={() => void printPoDocument()}
 									className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold cursor-pointer shadow-xs transition-colors"
 								>
 									<Printer className="w-3.5 h-3.5" />
@@ -1540,7 +1541,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({
 
 						{/* Document Body */}
 						<div className="p-3 sm:p-6 overflow-y-auto bg-slate-200/50">
-							<div className="bg-white p-5 sm:p-8 border border-slate-300 shadow-sm text-slate-900 font-sans text-[11px] leading-snug max-w-[860px] mx-auto space-y-0">
+							<div data-po-print-document="" className="bg-white p-5 sm:p-8 border border-slate-300 shadow-sm text-slate-900 font-sans text-[11px] leading-snug max-w-[860px] mx-auto space-y-0">
 								{/* ── HEADER (with logo on left, heading centered) ── */}
 								<div className="border-b-2 border-indigo-700 pb-3 mb-0">
 									<div className="flex items-center justify-between gap-3">

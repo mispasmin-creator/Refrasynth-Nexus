@@ -49,7 +49,15 @@ export function createBusinessActions(catalog,{environment=workspaceEnvironment,
   validPath(input.path)
   const source=businessSource(input.module,environment(),fetcher)
   let result
-  if(input.path.startsWith('/storage/v1/')){
+  if(input.method==='GET'&&input.path.startsWith('/api/workspace-document?')){
+   const value=new URL(input.path,source.base).searchParams.get('url')
+   let document
+   try{document=new URL(value)}catch{reject('Invalid document link.',400)}
+   if(document.origin!==source.base.origin||!/^\/storage\/v1\/object\/(sign|public)\//.test(document.pathname))reject('Invalid document origin.',400)
+   const objectPath=document.pathname.replace(/^\/storage\/v1\/object\/(sign|public)\//,'')
+   validPath('/'+objectPath)
+   result=await storageAction(catalog,actor,{...input,method:'POST',path:'/storage/v1/object/sign/'+objectPath,headers:{'content-type':'application/json'},payload:{expiresIn:3600}},source)
+  }else if(input.path.startsWith('/storage/v1/')){
    if(input.module==='purchase'&&input.method!=='GET')reject('Use the Purchase upload endpoint.')
    result=await storageAction(catalog,actor,input,source)
   }else if(input.module==='purchase'){

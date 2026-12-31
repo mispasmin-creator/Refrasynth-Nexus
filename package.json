@@ -2,7 +2,9 @@
   "name": "refrasynth-unified",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18.0 <27" },
+  "engines": {
+    "node": ">=22.18.0 <27"
+  },
   "scripts": {
     "build": "node scripts/build-backend.mjs && node frontend/build.mjs",
     "start": "node backend/serve.mjs",
@@ -47,7 +49,7 @@
     "lucide-react": "^1.38.0",
     "motion": "^12.23.24",
     "next-themes": "^0.4.6",
-    "pdfkit": "^0.20.2",
+    "pdfkit": "0.21.0",
     "react": "^19.2.8",
     "react-day-picker": "^9.11.0",
     "react-dom": "^19.2.8",

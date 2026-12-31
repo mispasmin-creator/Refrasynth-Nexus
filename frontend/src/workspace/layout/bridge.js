@@ -75,6 +75,45 @@ for(const key of ['localStorage','sessionStorage']){
  }})
 }
 const transport=window.fetch.bind(window)
+// One shared viewer for anchors and imperative opens in every live module.
+const nativeOpen=window.open.bind(window)
+const documentRequests=new Map()
+function protectedDocument(value){
+ try{const url=new URL(String(value),location.href);return context.liveBusiness&&!previewOnly()&&url.origin===context.storageOrigin&&/^\/storage\/v1\/object\/(sign|public)\//.test(url.pathname)?url:null}catch{return null}
+}
+function openDocument(url,target='_blank'){
+ const key=current()?.path+'|'+url.origin+url.pathname
+ if(documentRequests.has(key))return null
+ const tab=nativeOpen('about:blank',target)
+ if(!tab){parent.workspaceToast?.('Allow pop-ups to view this document.','error');return null}
+ tab.opener=null
+ const pending=(async()=>{
+  try{
+   const endpoint=new URL('/api/workspace-document',location.origin)
+   endpoint.searchParams.set('url',url.href)
+   const response=await sendBusinessAction(endpoint.href,{},endpoint)
+   const result=await response.json()
+   if(!response.ok||!result.signedURL&&!result.signedUrl)throw Error('Document unavailable')
+   const signed=result.signedURL||result.signedUrl
+   const destination=new URL(signed.startsWith('/')?'/storage/v1'+signed:signed,context.storageOrigin)
+   if(destination.origin!==context.storageOrigin)throw Error('Invalid document destination')
+   if(!tab.closed)tab.location.replace(destination.href)
+  }catch{
+   tab.close()
+   parent.workspaceToast?.('Unable to load this document. Please try again later.','error')
+  }finally{documentRequests.delete(key)}
+ })()
+ documentRequests.set(key,pending)
+ return tab
+}
+window.open=function(value,target,...rest){const url=protectedDocument(value);return url?openDocument(url,target):nativeOpen(value,target,...rest)}
+document.addEventListener('click',event=>{
+ const anchor=event.target.closest?.('a[href]')
+ const url=anchor&&protectedDocument(anchor.href)
+ if(!url||event.defaultPrevented)return
+ event.preventDefault();event.stopImmediatePropagation()
+ openDocument(url)
+},true)
 const refreshInterval=30*60*1000
 const tableReads=new Map()
 addEventListener('workspace:permissions-updated',()=>tableReads.clear())

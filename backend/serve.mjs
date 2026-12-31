@@ -9,6 +9,7 @@ import {readPurchaseData} from './database/purchase-data.mjs'
 import {createBusinessActions} from './database/business-actions.mjs'
 import {workspaceEnvironment} from './database/business-runtime.mjs'
 import {runtimeConfig} from './runtime-config.mjs'
+import {scriptPolicy as createScriptPolicy} from './script-policy.mjs'
 import {createWorkspaceSessionStore} from './auth/session-store.mjs'
 import {createUploadActions} from './database/uploads.mjs'
 import {mkdtempSync,readFileSync,watch} from 'node:fs'
@@ -102,7 +103,7 @@ export const app=createBackend(async(req,res)=>{
    return res.end(reloadScript)
   }
   const imageSource=' '+[ordersImages,...Object.values(executeBusinessAction?.origins()||{})].filter(Boolean).filter((value,i,list)=>list.indexOf(value)===i).join(' ')
-  const scriptPolicy=source?" script-src 'self' 'nonce-"+nonce+"';":''
+  const scriptPolicy=createScriptPolicy({source,nonce,path:url})
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self';"+scriptPolicy+" connect-src 'self'"+imageSource+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"+imageSource+"; frame-src 'self' blob:"+imageSource+"; form-action 'none'; object-src 'none'; frame-ancestors 'self'")
   res.setHeader('X-Content-Type-Options','nosniff')

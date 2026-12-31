@@ -17,7 +17,7 @@ import {
 import icons from "../shared/icons.js";
 import { renderAvatar } from "../shared/avatar.js";
 import {notify} from '../shared/notifications.js';
-import {closeUserViewTab} from '../shared/session-monitor.js';
+import {closeUserViewTab,userViewReturnLabel} from '../shared/session-monitor.js';
 import {describeConnectionIndicators} from '../shared/data-status.js';
 const catalog = await fetch("/catalog.json").then((r) => r.json());
 const names = {
@@ -460,7 +460,7 @@ function manage(account) {
 		unified: state.unifiedLogin,
 		exitImpersonation: state.impersonation ? exitUserView : undefined,
 		openUserSession:
-			state.unifiedLogin && active.admin
+			state.unifiedLogin && (active.admin || active.systemAdmin) && !active.uiPreview && !state.impersonation
 				? async ({ userId, tab }) => {
 						const result = await request("impersonate", { userId });
 						tab.sessionStorage.setItem("rs_impersonation", result.token);
@@ -559,7 +559,7 @@ window.addEventListener('workspace:session-expired', () => {
 	const viewing = Boolean(state.impersonation);
 	notify(viewing ? 'This user-view session has ended.' : 'Your session has ended. Please sign in again.', 'warning', {
 		autoClose: false,
-		action: {label: viewing ? 'Back to Admin' : 'Sign in', onClick() {
+		action: {label: viewing ? userViewReturnLabel(state.impersonation) : 'Sign in', onClick() {
 			if (viewing) {closeUserViewTab(); return;}
 			sessionStorage.removeItem('rs_impersonation');
 			location.assign('/');

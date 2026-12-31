@@ -32,7 +32,7 @@ import {
 	LogOut,
 } from "lucide-react";
 import { save, state, request } from "../../shared/account.js";
-import { allowed, permissionGrants } from "../../shared/access.js";
+import { allowed, permissionGrants, canOpenUserSession } from "../../shared/access.js";
 import { renderAvatar } from "../../shared/avatar.js";
 import { toast, ToastContainer } from "react-toastify";
 import {
@@ -43,6 +43,7 @@ import {
 import {
 	closeUserViewTab,
 	createViewExpiryWarnings,
+	userViewReturnLabel,
 } from "../../shared/session-monitor.js";
 
 function WorkspaceToasts() {
@@ -2180,9 +2181,8 @@ function UserDirectory({
 	}
 	async function login(a) {
 		if (
-			!active.admin ||
+			!canOpenUserSession({...active, impersonation: state.impersonation}, a) ||
 			preview ||
-			protectedUser(a) ||
 			a.disabled ||
 			!openUserSession
 		)
@@ -2383,9 +2383,8 @@ function UserDirectory({
 										<Button
 											className="rfs-row-button"
 											disabled={
-												!active.admin ||
+												!canOpenUserSession({...active, impersonation: state.impersonation}, a) ||
 												preview ||
-												protectedUser(a) ||
 												a.disabled ||
 												!openUserSession
 											}
@@ -2790,7 +2789,7 @@ function UserViewToolbar({ info, account, exitMount }) {
 					disabled={busy || ending}
 				>
 					<LogOut size={14} />
-					<span>{ending ? "Returning…" : "Back to Admin"}</span>
+					<span>{ending ? "Returning…" : userViewReturnLabel(info)}</span>
 				</button>,
 				exitMount,
 			)}

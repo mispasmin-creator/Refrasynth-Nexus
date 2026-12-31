@@ -45,6 +45,23 @@ export function parseCustomDate(dateStr: any): Date {
 
     if (typeof dateStr === 'string') {
         const cleanStr = dateStr.trim();
+        // Stored PO dates are written as DD-MM-YYYY hh:mm:ss AM/PM.
+        // Parse day-first formats before Date(), which treats ambiguous slashes
+        // as month-first and cannot read the hyphenated format consistently.
+        const local = cleanStr.match(/^(\d{1,2})([-\/])(\d{1,2})\2(\d{2}|\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i);
+        if (local) {
+            const day = Number(local[1]), month = Number(local[3]) - 1;
+            const year = Number(local[4]) + (local[4].length === 2 ? 2000 : 0);
+            let hours = Number(local[5] || 0);
+            const minutes = Number(local[6] || 0), seconds = Number(local[7] || 0);
+            const period = local[8]?.toUpperCase();
+            if (month < 0 || month > 11 || day < 1 || day > 31 || minutes > 59 || seconds > 59 ||
+                (period ? hours < 1 || hours > 12 : hours > 23)) return new Date(NaN);
+            if (period) hours = hours % 12 + (period === 'PM' ? 12 : 0);
+            const parsed = new Date(year, month, day, hours, minutes, seconds);
+            return parsed.getFullYear() === year && parsed.getMonth() === month && parsed.getDate() === day
+                ? parsed : new Date(NaN);
+        }
         
         // 1. Handle ISO-like timestamps from DB (e.g. "2024-03-31 10:00:00")
         // If it has hyphens and colons but no timezone indicator (Z or +/-), assume UTC
@@ -62,22 +79,6 @@ export function parseCustomDate(dateStr: any): Date {
         const standardDate = new Date(cleanStr);
         if (!isNaN(standardDate.getTime())) return standardDate;
 
-        // 3. Handle custom DD/MM/YY formats
-        const match = cleanStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
-        if (match) {
-            const day = parseInt(match[1], 10);
-            const month = parseInt(match[2], 10) - 1;
-            let year = parseInt(match[3], 10);
-            if (year < 100) year += 2000;
-
-            const hours = match[4] ? parseInt(match[4], 10) : 0;
-            const minutes = match[5] ? parseInt(match[5], 10) : 0;
-            const seconds = match[6] ? parseInt(match[6], 10) : 0;
-
-            // Note: This constructor uses LOCAL time
-            const localD = new Date(year, month, day, hours, minutes, seconds);
-            if (!isNaN(localD.getTime())) return localD;
-        }
     }
 
     return new Date(NaN);

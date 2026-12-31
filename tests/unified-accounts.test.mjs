@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {createUnifiedAccounts} from '../backend/auth/unified-accounts.mjs'
 import {accountsApi} from '../backend/auth/accounts.mjs'
-import {allowed,session} from '../frontend/src/workspace/shared/access.js'
+import {allowed,session,canOpenUserSession} from '../frontend/src/workspace/shared/access.js'
 import {requireAction} from '../backend/database/business-permissions.mjs'
 import {filterPurchaseData} from '../backend/database/purchase-data.mjs'
 import catalog from '../backend/navigation/catalog.mjs'
@@ -14,6 +14,51 @@ import {redisFixture} from './session-fixture.mjs'
 
 const adminID='00000000-0000-4000-8000-000000000001'
 const userID='00000000-0000-4000-8000-000000000002'
+
+test('session role matrix permits Super Admin to Admin/User and Admin to User only',()=>{
+ const roles={super:{admin:true},admin:{systemAdmin:true},user:{}}
+ for(const [owner,flags] of Object.entries(roles))for(const [target,other] of Object.entries(roles)){
+  const actor={id:'owner',...flags},account={id:'target',...other}
+  const expected=owner==='super'&&target!=='super'||owner==='admin'&&target==='user'
+  assert.equal(canOpenUserSession(actor,account),expected,`${owner} -> ${target}`)
+  for(const restricted of [{...actor,impersonation:{id:'view'}},{...actor,uiPreview:true},{...actor,disabled:true}])assert.equal(canOpenUserSession(restricted,account),false)
+  assert.equal(canOpenUserSession(actor,{...account,disabled:true}),false)
+  assert.equal(canOpenUserSession(actor,{...account,id:actor.id}),false)
+ }
+})
+
+test('Admin user sessions and Super Admin admin sessions verify, extend and reject role escalation',async()=>{
+ const f=fixture()
+ f.db.workspace_profiles.find(p=>p.id===userID).is_admin=true
+ const staffID=randomUUID()
+ f.db.workspace_profiles.push({...f.db.workspace_profiles.find(p=>p.id===userID),id:staffID,username:'REGULAR',full_name:'Regular',email:'regular@example.test',is_admin:false})
+ f.authUsers.set(staffID,{id:staffID,email:'regular@example.test',password:'example-password'})
+ f.grant(staffID,'store/inventory','read')
+ const superAdmin=await f.unified.getAccount(adminID),manager=await f.unified.getAccount(userID)
+ const saved=structuredClone(f.db.workspace_user_permissions)
+ for(const [owner,target] of [[superAdmin,userID],[manager,staffID]]){
+  const issued=await f.unified.issueImpersonation(owner,target)
+  const viewed=await f.unified.impersonated(owner,issued.token)
+  assert.equal(viewed.id,target)
+  assert.equal(viewed.impersonation.initiatorRole,owner.admin?'super-admin':'admin')
+  assert.equal(viewed.admin,false)
+  assert.deepEqual(allowed(catalog.store,'store',viewed).map(p=>p.path),['/inventory'])
+  assert.ok(await f.unified.extendImpersonation(viewed,15,Date.now()+28800000))
+  await assert.rejects(()=>f.unified.issueImpersonation(viewed,staffID),e=>e.status===403)
+  await assert.rejects(()=>f.unified.mutate(viewed,'role',{}),e=>e.status===403)
+ }
+ assert.deepEqual(f.db.workspace_user_permissions,saved)
+ await assert.rejects(()=>f.unified.issueImpersonation(manager,adminID),e=>e.status===403)
+ await assert.rejects(()=>f.unified.issueImpersonation(manager,userID),e=>e.status===403)
+ const issued=await f.unified.issueImpersonation(manager,staffID)
+ const viewed=await f.unified.impersonated(manager,issued.token)
+ f.db.workspace_profiles.find(p=>p.id===staffID).is_admin=true
+ assert.equal(await f.unified.impersonated(manager,issued.token),null)
+ await assert.rejects(()=>f.unified.extendImpersonation(viewed,15,Date.now()+28800000),e=>e.status===401)
+ f.db.workspace_profiles.find(p=>p.id===staffID).is_admin=false
+ f.db.workspace_profiles.find(p=>p.id===userID).is_admin=false
+ assert.equal(await f.unified.impersonated(manager,issued.token),null)
+})
 
 test('account reads share only concurrent requests and retry after failure',async()=>{
  const source=readFileSync(new URL('../frontend/src/workspace/shared/account.js',import.meta.url),'utf8').split('export const state =')[0].replace('export function request','function request');
@@ -533,7 +578,8 @@ test('Admin uses assigned system access and manages regular users without granti
  await assert.rejects(async()=>f.unified.mutate(manager,'delete',{version:await version(),user:{id:adminID}}),e=>e.status===403)
  await assert.rejects(async()=>f.unified.mutate(manager,'delete',{version:await version(),user:{id:userID}}),e=>e.status===403)
  const admin=await f.unified.getAccount(adminID)
- await assert.rejects(()=>f.unified.issueImpersonation(admin,userID),e=>e.status===403)
+ const issued=await f.unified.issueImpersonation(admin,userID)
+ assert.equal((await f.unified.impersonated(admin,issued.token)).id,userID)
 })
 
 test('role API invalidates target logins and user-view tokens while preserving the acting Super Admin',async()=>{

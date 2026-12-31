@@ -6,6 +6,17 @@
 @import url("./liquid-glass.css") screen;
 @import url("./compatibility.css") screen;
 @media screen {
+ html:root:is([data-night], :has(> body.dark)) [data-create-kitting] {
+  --kitting-surface: var(--theme-surface);
+  --kitting-row-alt: var(--theme-wash);
+  --kitting-heading: var(--theme-highlight);
+  --kitting-border: var(--theme-border);
+ }
+ html:root:is([data-night], :has(> body.dark)) [data-create-kitting] .text-\[\#25476b\] {
+  color: var(--theme-text);
+ }
+}
+@media screen {
  html:root[data-system="store"] {--accent: var(--theme-highlight); --accent-foreground: var(--theme-text);}
  html:root {
   --color-red-50: var(--theme-danger-soft); --color-red-100: var(--theme-danger-soft);

@@ -34,7 +34,7 @@ function fitTables() {
   }
 
   for (const table of main.querySelectorAll('table')) {
-    if (!table.offsetWidth || table.closest('form, dialog, [role="dialog"], [data-slot="dialog-content"]')) continue;
+    if (!table.offsetWidth || table.closest('form, dialog, [role="dialog"], [data-slot="dialog-content"], [data-po-print-document]')) continue;
     const frame = scrollContainer(table);
     if (!frame) continue;
     if (!tableFrames.has(frame)) {

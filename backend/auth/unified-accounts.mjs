@@ -3,7 +3,7 @@ import {parseEnv} from 'node:util'
 import {createHash,randomBytes} from 'node:crypto'
 import {createClient} from '@supabase/supabase-js'
 import {validPhone,phoneError} from '../../frontend/src/workspace/shared/validation.js'
-import {allowed} from '../../frontend/src/workspace/shared/access.js'
+import {allowed,canOpenUserSession} from '../../frontend/src/workspace/shared/access.js'
 
 const fields='id,username,full_name,email,phone,employee_id,department,designation,photo_url,is_super_admin,is_admin,is_active,created_at,updated_at'
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})}
@@ -245,8 +245,7 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
  })}
  async function issueImpersonation(actor,targetId,adminExpiresAt=now()+15*60000){
   const admin=await getAccount(actor.id),target=await getAccount(targetId)
-  if(!admin?.admin||actor.impersonation)fail('Only a directly signed-in Super Admin can open user sessions.',403)
-  if(!target||target.admin||target.systemAdmin)fail('Choose an active non-admin user.',403)
+  if(actor.impersonation||actor.uiPreview||!canOpenUserSession(admin,target))fail('You do not have permission to open this account session.',403)
   const token=randomBytes(32).toString('hex')
   if(!Number.isFinite(adminExpiresAt)||adminExpiresAt<=now())fail('Sign in again.',401)
   const expires=new Date(Math.min(now()+15*60000,adminExpiresAt)).toISOString()
@@ -254,28 +253,29 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   return {token,expiresAt:expires,serverNow:now()}
  }
  async function impersonated(admin,token){
-  if(!admin?.admin||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return null
+  if(!admin||admin.impersonation||admin.uiPreview||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return null
+  admin=await getAccount(admin.id)
   const record=check(await client.from('workspace_impersonation_sessions').select('id,admin_user_id,target_user_id,expires_at,revoked_at').eq('token_hash',hash(token)).maybeSingle())
   return accountForView(admin,record)
  }
  async function accountForView(admin,record){
-  if(!admin?.admin||!record||record.admin_user_id!==admin.id||record.revoked_at||!Number.isFinite(Date.parse(record.expires_at))||Date.parse(record.expires_at)<=now())return null
+  if(!admin||!record||record.admin_user_id!==admin.id||record.revoked_at||!Number.isFinite(Date.parse(record.expires_at))||Date.parse(record.expires_at)<=now())return null
   const target=await getAccount(record.target_user_id)
-  if(!target||target.admin||target.systemAdmin)return null
+  if(!canOpenUserSession(admin,target))return null
   // The Admin may act only within the target's currently assigned pages/tabs.
   // Effective action grants stay in memory; saved permissions are unchanged.
   const rights=Object.fromEntries(Object.entries(catalog).flatMap(([module,pages])=>allowed(pages,module,target).flatMap(page=>{
    const key=module+page.path
    return [key,...(page.tabs||[]).map(tab=>key+'#'+tab.id)].map(scope=>[scope,['read','write','mis','approve','delete','export']])
   })))
-  return {...target,rights,impersonation:{id:record.id,adminId:admin.id,expiresAt:record.expires_at,serverNow:now()}}
+  return {...target,rights,impersonation:{id:record.id,adminId:admin.id,initiatorRole:admin.admin?'super-admin':'admin',expiresAt:record.expires_at,serverNow:now()}}
  }
  async function extendImpersonation(actor,minutes,adminExpiresAt){
   if(minutes!==15)fail('Only 15-minute extensions are supported.')
   const info=actor.impersonation
   if(!info)fail('No user session is active.',403)
   const admin=await getAccount(info.adminId),target=await getAccount(actor.id)
-  if(!admin?.admin||!target||target.admin||target.systemAdmin||!Number.isFinite(adminExpiresAt)||adminExpiresAt<=now())fail('Sign in again.',401)
+  if(!canOpenUserSession(admin,target)||!Number.isFinite(adminExpiresAt)||adminExpiresAt<=now())fail('Sign in again.',401)
   const record=check(await client.from('workspace_impersonation_sessions').select('id,admin_user_id,target_user_id,created_at,expires_at,revoked_at').eq('id',info.id).maybeSingle())
   if(!record||record.admin_user_id!==admin.id||record.target_user_id!==actor.id||record.revoked_at||Date.parse(record.expires_at)<=now())fail('User session expired or revoked.',401)
   if(record.expires_at!==info.expiresAt)fail('Session changed. Refresh before extending again.',409)
