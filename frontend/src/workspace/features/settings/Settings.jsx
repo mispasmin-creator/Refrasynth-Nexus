@@ -621,6 +621,12 @@ function contactError(key, value, requireEmail = false) {
 		return indianMobileError;
 	return "";
 }
+function profileChangeSignature(draft, passwordDraft = {}) {
+	const fields = ["name", "email", "employee", "phone", "department", "designation", "photo"]
+		.map(key => [key, key === "phone" ? indianPhoneValue(draft[key]) : String(draft[key] ?? "")]);
+	// Current password authorizes a change; autofilling it is not an unsaved edit.
+	return JSON.stringify({ fields, password: String(passwordDraft.password || ""), confirmation: String(passwordDraft.confirmPassword || "") });
+}
 function fieldForError(message) {
 	return /employee/i.test(message) ? "employee" : /mobile|phone/i.test(message) ? "phone"
 		: /email|gmail/i.test(message) ? "email" : /username|user id/i.test(message) ? "username"
@@ -654,7 +660,7 @@ function useUnsavedChanges(value) {
 	const [saved, setSaved] = useState(value);
 	const dirty = saved !== value;
 	const live = useRef(dirty);
-	useLayoutEffect(() => { live.current = dirty; }, [dirty]);
+	useLayoutEffect(() => { live.current = dirty; }, [dirty, value, saved]);
 	const confirmDiscard = () => !live.current || window.confirm("You have unsaved changes. Discard them?");
 	useEffect(() => {
 		if (!dirty) return;
@@ -2009,7 +2015,7 @@ function Profile({
 	const profileForm = useRef(null);
 	const savedProfile = useRef(draft);
 	const [passwordDraft, setPasswordDraft] = useState({});
-	const unsaved = useUnsavedChanges(JSON.stringify({ draft, passwordDraft }));
+	const unsaved = useUnsavedChanges(profileChangeSignature(draft, passwordDraft));
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
 	const connected = Boolean(active.accountSource);
@@ -2033,7 +2039,7 @@ function Profile({
 			}, message => showFieldError(profileForm.current, fieldForError(message), message, false));
 			if (result?.user) {
 				savedProfile.current = draft;
-				unsaved.markClean(JSON.stringify({ draft, passwordDraft: {} }));
+				unsaved.markClean(profileChangeSignature(draft));
 				Object.assign(active, result.user);
 				setMessage("Profile saved successfully.");
 				refresh?.();
@@ -2062,7 +2068,7 @@ function Profile({
 		const data = Object.fromEntries(new FormData(e.currentTarget));
 		const form = e.currentTarget;
 		if (data.password !== data.confirmPassword) return showFieldError(form, "confirmPassword", "Passwords do not match.");
-		if (!adminView && JSON.stringify(draft) !== JSON.stringify(savedProfile.current)
+		if (!adminView && profileChangeSignature(draft) !== profileChangeSignature(savedProfile.current)
 			&& !window.confirm("Updating your password reloads this page. Discard unsaved profile changes?")) return;
 		delete data.confirmPassword;
 		setBusy(true);
@@ -2072,7 +2078,7 @@ function Profile({
 				: await save("password", data, message => showFieldError(form, fieldForError(message), message, false));
 			if (result) {
 				setPasswordDraft({});
-				unsaved.markClean(JSON.stringify({ draft: savedProfile.current, passwordDraft: {} }));
+				unsaved.markClean(profileChangeSignature(savedProfile.current));
 				if (adminView) {
 					form.reset();
 					notify(`Password updated for ${active.name}.`, "success");

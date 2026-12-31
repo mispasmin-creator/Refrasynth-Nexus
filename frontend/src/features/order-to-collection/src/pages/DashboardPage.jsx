@@ -14,6 +14,7 @@ import StatCard from "../components/common/StatCard";
 import "./quick-navigation.css";
 import { toast } from "react-toastify";
 import {
+	LayoutDashboard,
 	ShoppingCart,
 	IndianRupee,
 	Clock,
@@ -505,7 +506,8 @@ export default function DashboardPage() {
 		<div className="h-full overflow-y-auto space-y-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div>
-					<h1 className="text-2xl font-bold text-slate-800 m-0">
+					<h1 className="text-2xl font-bold text-slate-800 m-0 flex items-center gap-2.5">
+						<LayoutDashboard className="w-7 h-7 shrink-0 text-indigo-600" aria-hidden="true" />
 						Executive Dashboard.
 					</h1>
 					<p className="text-sm text-slate-500 mt-1">

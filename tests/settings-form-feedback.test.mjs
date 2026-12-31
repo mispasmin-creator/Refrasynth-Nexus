@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 
 const source=readFileSync(new URL('../frontend/src/workspace/features/settings/Settings.jsx',import.meta.url),'utf8')
 const helpers=source.slice(source.indexOf('const username ='),source.indexOf('function credentialNotice('))
-const {profileDraftError,credentialDraftError,duplicateIdentityError}=new Function(helpers+'return {profileDraftError,credentialDraftError,duplicateIdentityError};')()
+const {profileDraftError,credentialDraftError,duplicateIdentityError,profileChangeSignature}=new Function(helpers+'return {profileDraftError,credentialDraftError,duplicateIdentityError,profileChangeSignature};')()
 const accounts=[
  {id:'one',name:'Same Name',username:'FIRST',email:'first@gmail.com',employee:'001',phone:'+919876543210'},
  {id:'two',name:'Same Name',username:'SECOND',email:'second@gmail.com',employee:'002',phone:'9123456780'},
@@ -30,6 +30,20 @@ test('credential validation confirms passwords with exact case and treats User I
  assert.equal(credentialDraftError({...draft,username:'first'},draft.password,accounts,'two',false)[0],'username')
  assert.equal(credentialDraftError({username:'second',password:''},'',accounts,'two',false),null)
  assert.equal(credentialDraftError({username:'newuser',password:''},'',accounts,undefined,true)[0],'password')
+})
+
+test('untouched profile ignores empty fields, account metadata and current-password autofill',()=>{
+ const account={...accounts[1],rights:{page:['read']},updatedAt:'before'}
+ const baseline=profileChangeSignature(account)
+ assert.equal(profileChangeSignature({...account,department:'',designation:'',photo:''},{current:'autofilled-password',password:'',confirmPassword:''}),baseline)
+ assert.equal(profileChangeSignature({...account,rights:{page:['read','write']},updatedAt:'after'}),baseline)
+ assert.equal(profileChangeSignature({...account,phone:'+919123456780'}),baseline)
+ for(const key of ['name','email','employee','phone','department','designation','photo']){
+  assert.notEqual(profileChangeSignature({...account,[key]:'changed'}),baseline)
+ }
+ assert.notEqual(profileChangeSignature(account,{password:'new-password'}),baseline)
+ assert.notEqual(profileChangeSignature(account,{confirmPassword:'new-password'}),baseline)
+ assert.equal(profileChangeSignature({...account,name:'changed',phone:'8123456780',email:'changed@gmail.com'}),profileChangeSignature({...account,email:'changed@gmail.com',phone:'8123456780',name:'changed'}))
 })
 
 test('save reports backend validation errors to the form and retains existing toast and request behavior',async()=>{
