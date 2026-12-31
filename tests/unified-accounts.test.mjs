@@ -15,6 +15,37 @@ import {redisFixture} from './session-fixture.mjs'
 const adminID='00000000-0000-4000-8000-000000000001'
 const userID='00000000-0000-4000-8000-000000000002'
 
+test('parallel module assets share only pending session lookups and revalidate after completion',async()=>{
+ const f=fixture(),redis=redisFixture(),store=createSessionStore(redis.env,redis)
+ let profiles=0
+ const unifiedAuth={...f.unified,getAccount:async id=>{profiles++;return f.unified.getAccount(id)}}
+ const auth=accountsApi('unused',catalog,{unifiedAuth,sessionStore:store})
+ const login=await request(auth,'login',{body:{username:'STAFF',password:'example-password'}})
+ const cookie=login.headers['Set-Cookie'].split(';')[0]
+ const original=store.get.bind(store)
+ let reads=0,release
+ profiles=0
+ store.get=async key=>{reads++;await new Promise(resolve=>{release=resolve});return original(key)}
+ const requests=Array.from({length:6},()=>auth.session({headers:{cookie}},{assets:true}))
+ assert.equal(reads,1)
+ release()
+ const actors=await Promise.all(requests)
+ assert.ok(actors.every(actor=>actor.id===userID))
+ assert.equal(profiles,1)
+ store.get=original
+ const normal=await auth.session({headers:{cookie}},{assets:true})
+ const viewed=await auth.session({headers:{cookie,'x-workspace-impersonation':'unbound-view'}},{assets:true})
+ assert.equal(normal.id,userID)
+ assert.equal(viewed,undefined)
+ f.db.workspace_profiles.find(p=>p.id===userID).is_active=false
+ assert.equal(await auth.session({headers:{cookie}},{assets:true}),null)
+ let fail=true
+ store.get=async key=>{if(fail){fail=false;throw Error('temporary failure')}return original(key)}
+ await assert.rejects(()=>auth.session({headers:{cookie}},{assets:true}),/temporary failure/)
+ f.db.workspace_profiles.find(p=>p.id===userID).is_active=true
+ assert.equal((await auth.session({headers:{cookie}},{assets:true})).id,userID)
+})
+
 test('session role matrix permits Super Admin to Admin/User and Admin to User only',()=>{
  const roles={super:{admin:true},admin:{systemAdmin:true},user:{}}
  for(const [owner,flags] of Object.entries(roles))for(const [target,other] of Object.entries(roles)){

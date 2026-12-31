@@ -142,7 +142,19 @@ export function accountsApi(
 		}
 		return assetLookups.get(id);
 	}
-	async function session(req, { assets = false } = {}) {
+	const assetSessions = new Map();
+	function session(req, { assets = false } = {}) {
+		if (!assets) return resolveSession(req, false);
+		const key = JSON.stringify([token(req), req.headers['x-workspace-impersonation'] || '']);
+		if (!assetSessions.has(key)) {
+			// Share pending chunk requests only. The next completed-wave request
+			// must check the login, revocation and permissions again.
+			const pending = resolveSession(req, true).finally(() => assetSessions.delete(key));
+			assetSessions.set(key, pending);
+		}
+		return assetSessions.get(key);
+	}
+	async function resolveSession(req, assets) {
 		const s = await getLogin(token(req));
 		if (s && s.until > Date.now()) {
 			const account = unifiedAuth ? await (assets ? currentAssetAccount(s.id) : unifiedAuth.getAccount(s.id)) : s.account ?? state.users.find((u) => u.id === s.id && !u.disabled);

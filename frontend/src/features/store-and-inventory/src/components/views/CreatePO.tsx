@@ -41,8 +41,7 @@ import { toast } from "react-toastify";
 import { ClipLoader as Loader } from "react-spinners";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "../ui/textarea";
-import { pdf } from "@react-pdf/renderer";
-import POPdf, { type POPdfProps } from "../element/POPdf";
+import type { POPdfProps } from "../element/POPdf";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { supabase, supabaseEnabled } from "@/lib/supabase";
 import {
@@ -900,7 +899,8 @@ const CreatePO = () => {
 		setShowPreview(true);
 		try {
 			const data = await generatePreviewData();
-			const blob = await pdf(<POPdf {...data} />).toBlob();
+			const { renderPoPdf } = await import("../element/renderPoPdf");
+			const blob = await renderPoPdf(data);
 			if (!blob.size) throw new Error("Generated PDF is empty");
 			setPreviewUrl(URL.createObjectURL(blob));
 		} catch (error) {
@@ -997,7 +997,8 @@ const CreatePO = () => {
 				logo: logoBase64,
 			};
 
-			const blob = await pdf(<POPdf {...pdfProps} />).toBlob();
+			const { renderPoPdf } = await import("../element/renderPoPdf");
+			const blob = await renderPoPdf(pdfProps);
 			const file = new File([blob], `PO-${poNumber}.pdf`, {
 				type: "application/pdf",
 			});

@@ -353,6 +353,15 @@ function link(p, kind = "") {
 	b.className = kind + " " + p.m;
 	b.dataset.page = p.key;
 	b.dataset.system = p.m;
+	const preload = () => {
+		const frame = root.querySelector(`iframe[data-module-frame="${p.m}"]`);
+		if (frame?.dataset.ready === 'true') frame.contentWindow?.preloadWorkspaceRoute?.(p.path);
+	};
+	let preloadTimer;
+	b.addEventListener('pointerenter', () => { preloadTimer = setTimeout(preload, 75); });
+	b.addEventListener('pointerleave', () => clearTimeout(preloadTimer));
+	b.addEventListener('focus', preload);
+	b.addEventListener('pointerdown', preload);
 	if (!kind) {
 		const icon = pageSymbols[p.m][p.path] || symbols[p.m];
 		const label = document.createElement("span");

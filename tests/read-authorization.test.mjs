@@ -87,6 +87,7 @@ function bridgeFixture() {
  const parent = {document, workspace: {module: 'store'}, workspaceSessionHeaders: {'x-workspace-impersonation': 'fixture'},
   performance: {getEntriesByType: () => []}, dispatchEvent() {}};
  const sandbox = {document, parent, frameElement: {workspaceContext: context}, location: {href: 'http://localhost/store/', origin: 'http://localhost', hash: '#/inventory'},
+  open() { return null; },
   history: {pushState() {}, replaceState() {}}, URL, URLSearchParams, Headers, Request, Response, Event, CustomEvent, storeReadTables,
   MutationObserver: class {observe() {} disconnect() {}},
   addEventListener(name, fn) {const list = listeners.get(name) || []; list.push(fn); listeners.set(name, list);},

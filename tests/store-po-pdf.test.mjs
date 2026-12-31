@@ -13,9 +13,7 @@ test('Store PO browser renderer shares standard fonts for create and revise PDFs
  const result = await build({
   stdin: {
    contents: `
-    import React from 'react';
-    import {pdf} from '@react-pdf/renderer';
-    import POPdf from './frontend/src/features/store-and-inventory/src/components/element/POPdf.tsx';
+    import {renderPoPdf} from './frontend/src/features/store-and-inventory/src/components/element/renderPoPdf.tsx';
     export async function render(orderNumber) {
      const props = {
       companyName:'Fixture Company', companyPhone:'0000000000', companyGstin:'Fixture GST',
@@ -26,7 +24,7 @@ test('Store PO browser renderer shares standard fonts for create and revise PDFs
        quantity:1,unit:'MT',rate:100,gst:18,discount:0,amount:100,quotationNumber:'TEST'}],
       total:100,gstAmount:18,grandTotal:118,terms:['Fixture terms'],preparedBy:'Tester',approvedBy:'Tester'
      };
-     const blob = await pdf(React.createElement(POPdf, props)).toBlob();
+     const blob = await renderPoPdf(props);
      return {type:blob.type,size:blob.size,header:await blob.slice(0,5).text()};
     }
    `,

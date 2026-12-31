@@ -1,4 +1,5 @@
-import React, { lazy } from 'react';
+import React, { lazy as reactLazy } from 'react';
+import { createPreloadableLazy, installRoutePreloading } from '../../../../workspace/shared/route-preload.js';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { navPages } from './navPages';
 
+const lazy = createPreloadableLazy(reactLazy);
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const OrdersPage = lazy(() => import('../pages/OrdersPage'));
 const CheckPOPage = lazy(() => import('../pages/CheckPOPage'));
@@ -116,6 +118,7 @@ export const navConfig = navPages.map((page) => ({
   ...page,
   component: componentMap[page.id],
 }));
+installRoutePreloading(navConfig.map(page => [page.path, page.component]));
 
 /**
  * Returns only items meant for the sidebar

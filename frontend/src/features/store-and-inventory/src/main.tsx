@@ -1,6 +1,7 @@
 import '@/index.css';
 
-import React, { lazy, StrictMode, Suspense } from 'react';
+import React, { lazy as reactLazy, StrictMode, Suspense } from 'react';
+import { createPreloadableLazy, installRoutePreloading } from '../../../workspace/shared/route-preload.js';
 import { createRoot } from 'react-dom/client';
 import { AuthProvider, useAuth } from '@/context/AuthContext.tsx';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -47,6 +48,7 @@ import {
 import type { UserPermissions } from './types/sheets';
 import Loading from './components/views/Loading';
 
+const lazy = createPreloadableLazy(reactLazy);
 const CreateIndent = lazy(() => import('./components/views/CreateIndent'));
 const Dashboard = lazy(() => import('./components/views/Dashboard'));
 const ApproveIndent = lazy(() => import('@/components/views/ApproveIndent'));
@@ -898,6 +900,7 @@ const routes: RouteAttributes[] = [
 
 ];
 
+installRoutePreloading(routes.map(route => ['/' + route.path, route.element] as const));
 const rootElement = document.getElementById('root');
 
 // Cache the root instance to prevent "createRoot() called multiple times" warning

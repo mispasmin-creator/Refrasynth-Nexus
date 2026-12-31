@@ -1,4 +1,5 @@
-import React, { lazy, useState, useEffect, useMemo } from 'react';
+import React, { lazy as reactLazy, Suspense, useState, useEffect, useMemo } from 'react';
+import { createPreloadableLazy, installRoutePreloading } from '../../../workspace/shared/route-preload.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar';
@@ -39,6 +40,7 @@ import {
   type AuthUser,
 } from './services/auth';
 
+const lazy = createPreloadableLazy(reactLazy);
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.DashboardPage })));
 const IndentsPage = lazy(() => import('./pages/IndentsPage').then(module => ({ default: module.IndentsPage })));
 const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage').then(module => ({ default: module.ApprovalsPage })));
@@ -57,6 +59,13 @@ const PurchaseReturnPage = lazy(() => import('./pages/PurchaseReturnPage').then(
 const PurchaseReturnApprovalPage = lazy(() => import('./pages/PurchaseReturnApprovalPage').then(module => ({ default: module.PurchaseReturnApprovalPage })));
 const DebitNotePage = lazy(() => import('./pages/DebitNotePage').then(module => ({ default: module.DebitNotePage })));
 
+installRoutePreloading([
+ ['/', DashboardPage], ['/indents', IndentsPage], ['/approvals', ApprovalsPage],
+ ['/pos', PurchaseOrdersPage], ['/po-history', PoHistoryPage], ['/deliveries', MaterialLiftsPage],
+ ['/material-receipt', MaterialReceiptPage], ['/lab-testing', LabTestingPage], ['/bilty', BiltyReceivedPage],
+ ['/accounts-tally', AccountsTallyPage], ['/mismatch', MismatchPage], ['/fullkitting', FullkittingPage],
+ ['/purchase-return', PurchaseReturnPage], ['/purchase-return-approval', PurchaseReturnApprovalPage], ['/debit-note', DebitNotePage],
+]);
 const FMS_CACHE_STORAGE_KEY = 'refra_fms_client_cache_v3';
 const purchaseScope = (user: AuthUser) => JSON.stringify([user.id, user.role, user.pageAccess, [...user.permissions].sort()]);
 
@@ -526,6 +535,7 @@ const AppContent: React.FC<{ user: AuthUser; onLogout: () => void }> = ({ user, 
 
         {/* Page Container */}
         <main className="flex-1 min-h-0 overflow-y-auto bg-[var(--bg)]">
+          <Suspense key={location.pathname} fallback={<div className="loading-layout" role="status" aria-label="Loading page" />}>
           {isLoading && indents.length === 0 && pos.length === 0 ? (
             <div className="loading-layout" role="status" aria-label="Loading purchase data" />
           ) : !canOpenPath(user, location.pathname) ? (
@@ -739,6 +749,7 @@ const AppContent: React.FC<{ user: AuthUser; onLogout: () => void }> = ({ user, 
               />
             </Routes>
           )}
+          </Suspense>
         </main>
 
         {/* Footer Meta from Professional Polish */}
