@@ -1,0 +1,956 @@
+.locked > aside,
+.locked > .workspace,
+.locked > #shade {
+	display: none;
+}
+#login {
+	min-height: 100dvh;
+	display: grid;
+	place-items: center;
+	padding: 20px;
+	background:
+		radial-gradient(ellipse at top left, var(--theme-tint), transparent 60%),
+		var(--bg);
+}
+.signin {
+	width: min(100%, 420px);
+	padding: clamp(22px, 5vw, 38px);
+	background: var(--card);
+	border: 1px solid var(--edge);
+	border-radius: 22px;
+	box-shadow: 0 12px 45px #16366012;
+}
+.intro {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 18px;
+	margin-bottom: 30px;
+}
+.intro i {
+	background: var(--theme-primary);
+	color: white;
+	border-radius: 12px;
+}
+.signin h1 {
+	font-size: 24px;
+	margin-bottom: 6px;
+}
+.signin p {
+	font-size: 14px;
+}
+.signin form,
+.signin label {
+	display: grid;
+	gap: 8px;
+	border: 0;
+	padding: 0;
+	margin: 0;
+}
+.signin form {
+	margin: 24px 0;
+}
+.signin input {
+	font-size: 15px;
+	font-weight: 400;
+	padding: 12px;
+	border: 1px solid var(--edge);
+	border-radius: 12px;
+	width: 100%;
+}
+.signin input:focus {
+	outline: 2px solid var(--theme-primary);
+}
+.signin label + label,
+.signin small + label {
+	margin-top: 9px;
+}
+.signin button {
+	border-radius: 12px;
+	justify-content: center;
+	min-height: 44px;
+}
+.signin output,
+#logout {
+	color: #bd3941;
+	font-size: 13px;
+}
+.signin > small {
+	text-align: center;
+}
+header #identity {
+	max-width: 160px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+header #logout {
+	white-space: nowrap;
+	border: 1px solid #ffd8d8;
+	padding: 7px 10px;
+}
+@media (max-width: 600px) {
+	header #identity {
+		max-width: 85px;
+	}
+	header label {
+		gap: 4px;
+	}
+	header .search {
+		order: 8;
+	}
+}
+/* Crystal Security Cube */
+#login.ms-login {
+	position: fixed !important;
+	inset: 0 !important;
+	z-index: 9999 !important;
+	display: flex !important;
+	align-items: flex-start !important;
+	justify-content: center !important;
+	width: 100% !important;
+	height: 100% !important;
+	overflow: auto !important;
+	background: var(--theme-canvas) !important;
+	padding: 24px !important;
+	box-sizing: border-box !important;
+	font-family: Inter, Arial, sans-serif !important;
+	color: var(--theme-text) !important;
+}
+#login.ms-login * {
+	box-sizing: border-box;
+}
+#login .ms-shell {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	width: min(940px, 100%);
+	min-height: 490px;
+	background: var(--theme-surface);
+	border: 1px solid var(--theme-border);
+	border-radius: 24px;
+	overflow: hidden;
+	box-shadow: 0 24px 80px #234b8520;
+	margin: auto;
+}
+#login .ms-left {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 28px;
+	background:
+		radial-gradient(circle at 15% 15%, var(--theme-surface), transparent 55%),
+		linear-gradient(145deg, var(--theme-wash), var(--theme-tint));
+}
+#login .ms-brand {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-weight: 750;
+	font-size: 17px;
+	color: var(--theme-text);
+}
+#login .ms-logo {
+	display: grid;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	flex-shrink: 0;
+	border: 1px solid var(--theme-border);
+	border-radius: 12px;
+	background: var(--theme-surface);
+	color: var(--theme-link);
+}
+#login .ms-logo svg {
+	width: 25px;
+	height: 25px;
+}
+#login .ms-logo img {
+	width: 36px;
+	height: 36px;
+	object-fit: contain;
+}
+#login .ms-muted {
+	font-size: 12px;
+	color: var(--theme-muted);
+	font-weight: 400;
+}
+#login .ms-title {
+	font-size: clamp(26px, 2.4vw, 34px) !important;
+	line-height: 1.16 !important;
+	letter-spacing: -1.6px !important;
+	margin: 16px 0 10px !important;
+	color: var(--theme-text) !important;
+	font-weight: 750 !important;
+}
+#login .ms-blue {
+	color: var(--theme-link);
+}
+#login .ms-copy {
+	font-size: 14px !important;
+	line-height: 1.65 !important;
+	color: var(--theme-muted) !important;
+	margin: 0 !important;
+}
+#login .ms-right {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 30px;
+	background: var(--theme-surface);
+}
+#login .ms-form {
+	display: block !important;
+	width: 100% !important;
+	max-width: 320px !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: 0 !important;
+	box-shadow: none !important;
+}
+#login .ms-heading {
+	font-size: 28px !important;
+	line-height: 1.2 !important;
+	letter-spacing: -1px !important;
+	margin: 18px 0 8px !important;
+	color: var(--theme-text) !important;
+}
+#login .ms-form label {
+	display: block !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	color: var(--theme-text) !important;
+	margin: 14px 0 6px !important;
+	padding: 0 !important;
+}
+#login .ms-field {
+	height: 42px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	border: 1px solid var(--theme-border);
+	border-radius: 9px;
+	background: var(--theme-wash);
+	padding: 0 13px;
+	color: var(--theme-muted);
+}
+#login .ms-field:focus-within {
+	border-color: #2563eb;
+	box-shadow: 0 0 0 3px #dbeafe;
+	background: var(--theme-surface);
+}
+#login .ms-field > svg {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+}
+#login .ms-field input {
+	--autofill-text: var(--theme-text);
+	display: block !important;
+	flex: 1 !important;
+	width: 100% !important;
+	min-width: 0 !important;
+	height: 100% !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	outline: 0 !important;
+	box-shadow: none !important;
+	font: inherit !important;
+	font-size: 14px !important;
+	color: var(--theme-text) !important;
+	padding: 0 !important;
+	margin: 0 !important;
+}
+#login .ms-eye {
+	display: grid !important;
+	place-items: center !important;
+	background: transparent !important;
+	border: 0 !important;
+	box-shadow: none !important;
+	color: var(--theme-muted) !important;
+	padding: 4px !important;
+	margin: 0 !important;
+	cursor: pointer;
+	min-width: 28px;
+	min-height: 28px;
+}
+#login .ms-eye svg {
+	width: 18px;
+	height: 18px;
+}
+#login .ms-eye:focus-visible {
+	outline: 2px solid #2563eb !important;
+}
+#login .ms-submit {
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	gap: 10px !important;
+	height: 42px !important;
+	background: #1262d6 !important;
+	border: 0 !important;
+	border-radius: 9px !important;
+	color: white !important;
+	font-size: 14px !important;
+	font-weight: 650 !important;
+	width: 100% !important;
+	margin: 22px 0 0 !important;
+	box-shadow: 0 5px 12px var(--theme-link)25 !important;
+	cursor: pointer;
+}
+#login .ms-submit svg {
+	width: 17px;
+	height: 17px;
+}
+#login .ms-submit:hover {
+	background: #094eb5 !important;
+}
+#login .ms-submit:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+#login .ms-secure {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 7px;
+	font-size: 12px;
+	color: var(--theme-muted);
+	margin-top: 18px;
+}
+#login .ms-secure svg {
+	width: 16px;
+	height: 16px;
+	color: #15803d;
+}
+#login .ms-error {
+	display: block;
+	font-size: 13px;
+	background: var(--theme-danger-soft);
+	border: 1px solid var(--theme-danger-soft);
+	color: var(--theme-danger);
+	padding: 10px;
+	border-radius: 8px;
+	margin-top: 14px;
+}
+#login .ms-error:empty {
+	display: none;
+}
+#login .ms-reaction {
+	text-align: center;
+	font-size: 12px;
+	color: #2563eb;
+	min-height: 20px;
+	margin: 0;
+}
+@keyframes ms-float {
+	0%,
+	100% {
+		transform: translateY(0) rotate(-1deg);
+	}
+	50% {
+		transform: translateY(-5px) rotate(1deg);
+	}
+}
+@keyframes ms-shake {
+	25%,
+	75% {
+		transform: translateX(-4px);
+	}
+	50% {
+		transform: translateX(4px);
+	}
+}
+@keyframes ms-jump {
+	50% {
+		transform: translateY(-15px);
+	}
+}
+@media (max-width: 760px) {
+	#login.ms-login {
+		padding: 12px !important;
+		align-items: flex-start !important;
+	}
+	#login .ms-shell {
+		grid-template-columns: 1fr;
+		min-height: 0;
+		border-radius: 16px;
+	}
+	#login .ms-left {
+		padding: 24px;
+	}
+	#login .ms-title {
+		font-size: 29px !important;
+		margin-top: 18px !important;
+	}
+	#login .ms-characters {
+		max-height: 170px;
+		margin: 12px 0;
+	}
+	#login .ms-copyright {
+		display: none;
+	}
+	#login .ms-right {
+		padding: 30px 24px;
+	}
+	#login .ms-heading {
+		font-size: 27px !important;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#login .ms-character,
+	#login .ms-characters {
+		animation: none !important;
+	}
+	#login .ms-pupil,
+	#login .ms-hand {
+		transition: none !important;
+	}
+}
+@media (max-width: 760px) {
+	#login .ms-field input {
+		font-size: 16px !important;
+	}
+	#login .ms-field,
+	#login .ms-submit {
+		min-height: 44px !important;
+	}
+	#login .ms-left,
+	#login .ms-right {
+		min-width: 0;
+	}
+	#login .ms-brand {
+		overflow-wrap: anywhere;
+	}
+}
+#login .ms-copyright {
+	text-align: center;
+	width: 100%;
+}
+#login .ms-stage {
+	height: 205px;
+	display: grid;
+	place-items: center;
+	perspective: 850px;
+	position: relative;
+	margin: 8px 0;
+}
+#login .ms-shadow {
+	position: absolute;
+	bottom: 10px;
+	width: 160px;
+	height: 18px;
+	background: #55799d55;
+	filter: blur(10px);
+	border-radius: 50%;
+}
+#login .ms-float {
+	transform-style: preserve-3d;
+	animation: ms-crystal-float 4s ease-in-out infinite;
+}
+@keyframes ms-crystal-float {
+	50% {
+		transform: translateY(-7px);
+	}
+}
+#login .ms-cube {
+	width: 132px;
+	height: 132px;
+	position: relative;
+	transform-style: preserve-3d;
+	transform: rotateX(-19deg) rotateY(-32deg);
+	transition: transform 0.35s ease-out;
+}
+#login .ms-face {
+	position: absolute;
+	inset: 0;
+	border: 1.5px solid #ffffffd9;
+	border-radius: 9px;
+	background: linear-gradient(145deg, #ffffff45, #d5edff05 45%, #89b9e525);
+	box-shadow:
+		inset 0 0 5px #fff,
+		inset 3px 3px 7px #fff8,
+		inset -3px -3px 6px #86b3dc55,
+		0 0 3px #91abc7;
+	transition: transform 0.85s cubic-bezier(0.2, 0.8, 0.2, 1);
+	pointer-events: none;
+}
+#login .ms-face.front {
+	transform: translateZ(66px);
+}
+#login .ms-face.back {
+	transform: rotateY(180deg) translateZ(66px);
+}
+#login .ms-face.left {
+	transform: rotateY(-90deg) translateZ(66px);
+}
+#login .ms-face.right {
+	transform: rotateY(90deg) translateZ(66px);
+}
+#login .ms-face.top {
+	transform: rotateX(90deg) translateZ(66px);
+}
+#login .ms-face.bottom {
+	transform: rotateX(-90deg) translateZ(66px);
+}
+#login .ms-face.front:after,
+#login .ms-face.right:after {
+	content: "";
+	position: absolute;
+	inset: 4px;
+	border: 1px solid #ffffff80;
+	border-radius: 5px;
+	background: linear-gradient(
+		125deg,
+		transparent 15%,
+		#ffffff40 24%,
+		transparent 32%,
+		transparent 70%,
+		#ffffff30 77%,
+		transparent 85%
+	);
+}
+#login .ms-mechanism {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d;
+}
+#login .ms-gear {
+	position: absolute;
+	transform-style: preserve-3d;
+	transition: transform 0.5s ease;
+}
+#login .ms-gear svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	filter: drop-shadow(1px 2px 1px #34516c66);
+}
+#login .ms-rail {
+	position: absolute;
+	width: 102px;
+	height: 5px;
+	border-radius: 4px;
+	background: linear-gradient(#fff, #b1c2d3 30%, #56728e 60%, #e8f1fa);
+}
+#login .ms-bearing {
+	position: absolute;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 4px solid #b4c5d7;
+	box-shadow:
+		0 0 0 1px #66829e,
+		inset 0 0 2px white;
+}
+#login .ms-pin {
+	position: absolute;
+	left: 62px;
+	top: 57px;
+	width: 8px;
+	height: 17px;
+	border-radius: 2px;
+	background: linear-gradient(90deg, #7b94af, #fff 35%, #b4c6d9 60%, #5a7695);
+	border: 1px solid #e5eff9;
+	transition:
+		transform 0.5s,
+		box-shadow 0.4s;
+}
+#login .ms-pin.engaged {
+	box-shadow: 0 0 7px #60a5fa;
+}
+#login .ms-core {
+	position: absolute;
+	left: 49px;
+	top: 49px;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle at 30% 25%,
+		white,
+		#c5d5e6 20%,
+		#6b89a9 60%,
+		#334f6c
+	);
+	border: 4px double #dfeaf6;
+	box-shadow: 0 0 0 2px #607c99;
+	transform: translateZ(34px);
+	transition:
+		background 0.4s,
+		box-shadow 0.4s;
+}
+#login.ms-active .ms-core {
+	background: radial-gradient(
+		circle at 30% 25%,
+		white,
+		#7dd3fc 25%,
+		#2563eb 70%
+	);
+	box-shadow: 0 0 18px #38bdf8;
+}
+#login.ms-ready .ms-core,
+#login.ms-success .ms-core {
+	background: radial-gradient(
+		circle at 30% 25%,
+		white,
+		#86efac 25%,
+		#16a34a 70%
+	);
+	box-shadow: 0 0 22px #22c55e;
+}
+#login.ms-failed .ms-core {
+	background: radial-gradient(
+		circle at 30% 25%,
+		white,
+		#fca5a5 25%,
+		#dc2626 70%
+	);
+	box-shadow: 0 0 22px #ef4444;
+}
+#login .ms-scan {
+	position: absolute;
+	inset: 4px;
+	background: #60a5fa25;
+	border: 1px solid #7dd3fc;
+	box-shadow: 0 0 12px #38bdf8;
+	opacity: 0;
+	transform: rotateX(90deg);
+}
+#login.ms-busy .ms-scan {
+	opacity: 1;
+	animation: ms-scan 1s ease-in-out infinite alternate;
+}
+@keyframes ms-scan {
+	from {
+		transform: translateY(-60px) rotateX(90deg);
+	}
+	to {
+		transform: translateY(60px) rotateX(90deg);
+	}
+}
+#login.ms-success .ms-face.front {
+	transform: translateZ(106px);
+}
+#login.ms-success .ms-face.back {
+	transform: rotateY(180deg) translateZ(100px);
+}
+#login.ms-success .ms-face.left {
+	transform: rotateY(-90deg) translateZ(100px);
+}
+#login.ms-success .ms-face.right {
+	transform: rotateY(90deg) translateZ(100px);
+}
+#login.ms-success .ms-face.top {
+	transform: rotateX(90deg) translateZ(106px);
+}
+#login.ms-success .ms-face.bottom {
+	transform: rotateX(-90deg) translateZ(82px);
+}
+#login .ms-field {
+	position: relative;
+	border-radius: 24px;
+	background: linear-gradient(170deg, #dce6f0, #fff 38%, #edf3f9 70%, #d8e3ee);
+	box-shadow:
+		inset 1px 2px 4px #fff,
+		inset -2px -3px 5px #fff,
+		0 4px 9px #536a8415;
+	transform-origin: right center;
+	transform: rotate(var(--tilt, 0deg));
+	transition:
+		transform 0.3s ease,
+		box-shadow 0.3s,
+		border-color 0.3s;
+}
+#login .ms-field:focus-within {
+	background: linear-gradient(170deg, #dce6f0, #fff 38%, #edf3f9 70%, #d8e3ee);
+	box-shadow:
+		inset 1px 2px 4px #fff,
+		0 0 0 1px #8cb9ef,
+		0 0 12px #60a5fa50;
+}
+#login .ms-field input {
+	caret-color: var(--theme-text) !important;
+}
+#login .ms-field input::placeholder {
+	color: var(--theme-muted) !important;
+	opacity: 1;
+}
+#login .ms-orb {
+	width: 15px;
+	height: 15px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	font-size: 10px;
+	color: white;
+	background: radial-gradient(circle at 30% 25%, white, #d5e1ed, #9cb0c7);
+}
+#login .charging .ms-orb {
+	background: radial-gradient(circle at 30% 25%, white, #7ccaff, #2563eb);
+	box-shadow: 0 0 9px #60a5fa;
+}
+#login .complete .ms-orb {
+	background: radial-gradient(circle at 30% 25%, white, #86efac, #16a34a);
+	box-shadow: 0 0 9px #22c55e;
+}
+#login .ms-spark {
+	position: absolute;
+	right: 25px;
+	top: 50%;
+	width: 4px;
+	height: 4px;
+	background: #4ade80;
+	border-radius: 50%;
+	pointer-events: none;
+}
+#login .ms-submit {
+	position: relative;
+	overflow: hidden;
+	transition:
+		background-color 160ms var(--rfs-motion-spring, ease-out),
+		filter 120ms var(--rfs-motion-spring, ease-out),
+		opacity 120ms var(--rfs-motion-spring, ease-out);
+}
+#login .ms-submit:active:not(:disabled) {
+	filter: brightness(.93);
+}
+#login .ms-submit:after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		110deg,
+		transparent 30%,
+		#ffffff60 50%,
+		transparent 70%
+	);
+	transform: translateX(-120%);
+	pointer-events: none;
+}
+#login .ms-submit:hover:after {
+	animation: none;
+}
+@keyframes ms-shine {
+	to {
+		transform: translateX(120%);
+	}
+}
+#login.ms-success .ms-submit {
+	background: #16a34a !important;
+	opacity: 1;
+}
+#login.ms-success .ms-field {
+	transform: rotate(0);
+	border-color: #86efac;
+}
+#login.ms-failed .ms-submit {
+	background: #dc2626 !important;
+}
+#login.ms-failed .ms-field {
+	border-color: #ef4444;
+}
+#login.ms-failed .ms-shell {
+	animation: none;
+}
+#login:is(.ms-success, .ms-failed) .ms-submit svg,
+#login .ms-error:not(:empty) {
+	animation: ms-result-in 160ms ease-out;
+}
+#login .ms-result-mark {
+	stroke-dasharray: 30;
+	stroke-dashoffset: 0;
+	animation: ms-result-draw 180ms ease-out;
+}
+@keyframes ms-result-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+@keyframes ms-result-draw {
+	from { stroke-dashoffset: 30; }
+	to { stroke-dashoffset: 0; }
+}
+@media (max-width: 760px) {
+	#login .ms-stage {
+		height: 190px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#login .ms-float,
+	#login .ms-scan,
+	#login .ms-shell,
+	#login .ms-submit:after {
+		animation: none !important;
+	}
+	#login .ms-cube,
+	#login .ms-face,
+	#login .ms-gear,
+	#login .ms-pin,
+	#login .ms-field {
+		transition: none !important;
+	}
+	#login .ms-field {
+		transform: none !important;
+	}
+}
+/* Autofill fix for Liquid Glass inputs */
+#login .ms-field input {
+	background: transparent !important;
+	border: none !important;
+	outline: none !important;
+	box-shadow: none !important;
+	caret-color: var(--theme-text) !important;
+	border-radius: 0 !important;
+}
+/* The login's important transparent background shorthand resets the shared
+   autofill clip. Restore just the clip, leaving the water canvas visible. */
+#login .ms-field input:is(:autofill, :-webkit-autofill) {
+	background-clip: text !important;
+	-webkit-background-clip: text !important;
+}
+/* Keep autofill background inside glass boundary */
+#login .ms-field {
+	isolation: isolate;
+	overflow: hidden;
+}
+/* Magnetic Snap — only during direct typing; native caret stays visible. */
+#login .ms-snap-wrap {
+	position: relative;
+	display: block;
+	flex: 1 1 0%;
+	min-width: 0;
+	height: 100%;
+}
+#login .ms-snap-layer {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	white-space: pre;
+	overflow: hidden;
+	pointer-events: none;
+	visibility: hidden;
+	font: inherit;
+	font-size: 14px;
+	color: var(--theme-text);
+}
+#login .ms-snap-layer > span {
+	flex: none;
+}
+#login .ms-snap-wrap.ms-snapping .ms-snap-layer {
+	visibility: visible;
+}
+#login .ms-field .ms-snapping input {
+	color: transparent !important;
+	-webkit-text-fill-color: transparent !important;
+	caret-color: var(--theme-text) !important;
+}
+#login .ms-snap-glyph {
+	display: inline-block;
+	animation: ms-magnetic-snap 320ms cubic-bezier(0.15, 0.8, 0.3, 1.2) both;
+}
+@keyframes ms-magnetic-snap {
+	0% {
+		transform: translate(20px, -9px) scale(0.45);
+		opacity: 0;
+		color: #2563eb;
+	}
+	70% {
+		transform: translate(-2px, 1px) scale(1.15);
+		opacity: 1;
+	}
+	100% {
+		transform: none;
+		opacity: 1;
+	}
+}
+@media (max-width: 760px) {
+	#login .ms-snap-layer {
+		font-size: 16px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#login .ms-snap-glyph {
+		animation: none;
+	}
+}
+
+/* ==========================================================
+   REALISTIC CRYSTAL WATER — canvas behind the native inputs.
+   Original field dimensions, rotation and focus remain intact.
+   ========================================================== */
+#login .ms-field.ms-water-ready {
+	--ms-water-level: 0%;
+	--ms-water-fallback: #459cce42;
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+}
+#login .ms-password-field.ms-water-ready {
+	--ms-water-fallback: #2aba8c42;
+}
+
+/* Decorates only the inside of the glass field. */
+#login .ms-water {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: block;
+	border-radius: inherit;
+	overflow: hidden;
+	pointer-events: none;
+	user-select: none;
+}
+#login .ms-water canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+/* Native text, caret, magnetic glyphs and icons remain sharp. */
+#login .ms-field.ms-water-ready > .ms-snap-wrap {
+	position: relative;
+	z-index: 2;
+}
+#login .ms-field.ms-water-ready > svg,
+#login .ms-field.ms-water-ready > .ms-eye,
+#login .ms-field.ms-water-ready > .ms-orb {
+	position: relative;
+	z-index: 4;
+}
+#login .ms-field.ms-water-ready > .ms-spark {
+	z-index: 5;
+}
+
+/* Keep the water illustration visible through browser autofill paint. */
+#login
+	.ms-field.ms-water-ready:has(input:is(:autofill, :-webkit-autofill))
+	> .ms-water {
+	z-index: 3;
+}
+
+/* Fallback if Canvas 2D is unavailable. */
+#login .ms-water-fallback::before {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	height: var(--ms-water-level);
+	background: linear-gradient(180deg, transparent, var(--ms-water-fallback));
+	transition: height 0.65s cubic-bezier(0.22, 0.75, 0.2, 1);
+}
+
+/* Explicitly disable legacy energy bars if any cached markup remains. */
+#login .ms-energy {
+	display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	#login .ms-water-fallback::before {
+		transition: none !important;
+	}
+}

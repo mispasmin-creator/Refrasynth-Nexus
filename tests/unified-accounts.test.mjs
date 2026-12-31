@@ -160,7 +160,7 @@ function fixture(){
  const authUsers=new Map()
  const failures=new Map()
  const date=()=>new Date(clock).toISOString()
- function addUser(id,username,admin=false){db.workspace_profiles.push({id,username,full_name:username,email:username.toLowerCase()+'@example.test',is_super_admin:admin,is_active:true,updated_at:date()});authUsers.set(id,{id,email:username.toLowerCase()+'@example.test',password:'example-password'})}
+ function addUser(id,username,admin=false){db.workspace_profiles.push({id,username,full_name:username,email:username.toLowerCase()+'@example.test',employee_id:username,phone:admin?'9876543210':'9123456780',is_super_admin:admin,is_active:true,updated_at:date()});authUsers.set(id,{id,email:username.toLowerCase()+'@example.test',password:'example-password'})}
  addUser(adminID,'SUPER_ADMIN',true);addUser(userID,'STAFF')
  for(const [m,pages]of Object.entries(catalog)){
   const systemID=randomUUID();db.workspace_systems.push({id:systemID,code:m,is_active:true})
@@ -173,6 +173,7 @@ function fixture(){
   constructor(table){this.table=table;this.filters=[];this.operation='select';this.singleRow=false;this.offset=0;this.end=Infinity}
   select(){return this}
   eq(k,v){this.filters.push(r=>r[k]===v);return this}
+  in(k,values){this.filters.push(r=>values.includes(r[k]));return this}
   is(k,v){this.filters.push(r=>(r[k]??null)===v);return this}
   ilike(k,v){this.filters.push(r=>r[k]?.toLowerCase()===v.replaceAll('\\_','_').toLowerCase());return this}
   order(){return this}
@@ -269,7 +270,7 @@ test('login reports deactivation only for verified credentials and never issues 
 
 test('create user saves Auth, profile and exact grants without accepting client admin flags',async()=>{
  const f=fixture(),admin=await f.unified.getAccount(adminID)
- const result=await f.unified.mutate(admin,'user',{version:(await f.unified.snapshot(admin)).version,user:{name:'Created User',username:'CREATED_USER',email:'created@example.test',password:'example-password',admin:true,is_super_admin:true,rights:{'store/create-po':['read'],'store/create-po#revise':['read','write']}}})
+ const result=await f.unified.mutate(admin,'user',{version:(await f.unified.snapshot(admin)).version,user:{name:'Created User',username:'CREATED_USER',email:'created@example.test',employee:'CREATED_USER',phone:'8123456780',password:'example-password',admin:true,is_super_admin:true,rights:{'store/create-po':['read'],'store/create-po#revise':['read','write']}}})
  assert.equal(result.user.username,'CREATED_USER');assert.equal(result.user.admin,false)
  assert.equal(f.authUsers.has(result.user.id),true)
  assert.deepEqual(result.user.rights['store/create-po#revise'],['read','write'])
@@ -278,12 +279,86 @@ test('create user saves Auth, profile and exact grants without accepting client 
  await assert.rejects(()=>f.unified.mutate(admin,'user',{version:'stale',user:{}}),e=>e.status===409)
 })
 
+test('user management rejects duplicate mobile numbers across local and +91 formats while allowing own number',async()=>{
+ const f=fixture()
+ f.db.workspace_profiles.find(p=>p.id===adminID).phone='+919876543210'
+ f.db.workspace_profiles.find(p=>p.id===userID).phone='9123456780'
+ const admin=await f.unified.getAccount(adminID)
+ const staff=await f.unified.getAccount(userID)
+ const version=(await f.unified.snapshot(admin)).version
+ const before=structuredClone(f.db.workspace_profiles)
+ for(const phone of ['9876543210','+919876543210']){
+  await assert.rejects(()=>f.unified.mutate(admin,'user',{version,user:{...staff,phone}}),error=>error.message==='Mobile number already belongs to another user.')
+ }
+ assert.deepEqual(f.db.workspace_profiles,before)
+ const saved=await f.unified.mutate(admin,'user',{version,user:{...staff,phone:'+919123456780'}})
+ assert.equal(saved.user.phone,'+919123456780')
+ await assert.rejects(()=>f.unified.mutate(admin,'user',{version:saved.version,user:{...saved.user,phone:''}}),error=>error.message==='Mobile number is required.')
+})
+
+test('Employee ID uniqueness blocks assigning an existing ID to a previously blank user through user and profile updates',async()=>{
+ const f=fixture()
+ f.db.workspace_profiles.find(p=>p.id===adminID).employee_id='001'
+ f.db.workspace_profiles.find(p=>p.id===userID).employee_id=''
+ const admin=await f.unified.getAccount(adminID),staff=await f.unified.getAccount(userID)
+ const beforeVersion=(await f.unified.snapshot(admin)).version
+ const before=structuredClone(f.db.workspace_profiles)
+ for(const employee of ['001',' 001 ']){
+  await assert.rejects(()=>f.unified.mutate(admin,'user',{version:beforeVersion,user:{...staff,employee}}),error=>error.status===409&&error.message==='Employee ID already belongs to another user.')
+ }
+ async function updateProfile(employee){
+  const actor=await f.unified.getAccount(userID)
+  return f.unified.mutate(actor,'profile',{version:(await f.unified.snapshot(actor)).version,user:{...actor,employee}})
+ }
+ await assert.rejects(()=>updateProfile('001'),error=>error.status===409&&error.message==='Employee ID already belongs to another user.')
+ assert.deepEqual(f.db.workspace_profiles,before)
+ const saved=await updateProfile('002')
+ assert.equal(saved.user.employee,'002')
+ const own=await updateProfile('002')
+ assert.equal(own.user.employee,'002')
+ for(const employee of ['', '   ']) await assert.rejects(()=>updateProfile(employee),error=>error.message==='Employee ID is required.')
+})
+
+test('profile mobile edits reject another user number in either +91 format and allow own number',async()=>{
+ const f=fixture()
+ f.db.workspace_profiles.find(p=>p.id===adminID).phone='+919876543210'
+ async function update(phone){
+  const actor=await f.unified.getAccount(userID)
+  return f.unified.mutate(actor,'profile',{version:(await f.unified.snapshot(actor)).version,user:{...actor,phone}})
+ }
+ const before=structuredClone(f.db.workspace_profiles)
+ for(const phone of ['9876543210','+919876543210']){
+  await assert.rejects(()=>update(phone),error=>error.status===409&&error.message==='Mobile number already belongs to another user.')
+ }
+ assert.deepEqual(f.db.workspace_profiles,before)
+ assert.equal((await update('9123456780')).user.phone,'9123456780')
+ assert.equal((await update('+919123456780')).user.phone,'+919123456780')
+ assert.equal((await update('8123456780')).user.phone,'8123456780')
+})
+
+test('Employee ID and mobile number cannot be blank during account creation, editing or profile updates',async()=>{
+ const f=fixture(),admin=await f.unified.getAccount(adminID),staff=await f.unified.getAccount(userID)
+ const adminVersion=(await f.unified.snapshot(admin)).version,staffVersion=(await f.unified.snapshot(staff)).version
+ const before=structuredClone(f.db.workspace_profiles)
+ for(const [key,message] of [['employee','Employee ID is required.'],['phone','Mobile number is required.']]){
+  for(const value of ['', '   ']){
+   for(const [actor,action,user] of [
+    [admin,'user',{...staff,[key]:value}],
+    [staff,'profile',{...staff,[key]:value}],
+    [admin,'user',{name:'New',username:'NEW',email:'new@example.test',employee:'NEW',phone:'8123456780',password:'example-password',rights:{},[key]:value}],
+   ]) await assert.rejects(()=>f.unified.mutate(actor,action,{version:actor===admin?adminVersion:staffVersion,user}),error=>error.status===400&&error.message===message)
+  }
+ }
+ assert.deepEqual(f.db.workspace_profiles,before)
+ assert.equal(f.authUsers.size,2)
+})
+
 test('removing initial account grants persists and immediately denies the normal user session',async()=>{
  const f=fixture(),auth=accountsApi('unused',catalog,{unifiedAuth:f.unified,loadStoreTable:async()=>Response.json([])})
  const login=await request(auth,'login',{body:{username:'SUPER_ADMIN',password:'example-password'}})
  const cookie=login.headers['Set-Cookie'].split(';')[0]
  const state=await request(auth,'state',{cookie})
- const created=await request(auth,'user',{cookie,body:{version:state.body.version,user:{name:'Created User',username:'CREATED_USER',email:'created@example.test',password:'example-password',rights:{'store/inventory':['read']}}}})
+ const created=await request(auth,'user',{cookie,body:{version:state.body.version,user:{name:'Created User',username:'CREATED_USER',email:'created@example.test',employee:'CREATED_USER',phone:'8123456780',password:'example-password',rights:{'store/inventory':['read']}}}})
  assert.equal(created.status,200)
  const userLogin=await request(auth,'login',{body:{username:'CREATED_USER',password:'example-password'}})
  const userCookie=userLogin.headers['Set-Cookie'].split(';')[0]
@@ -338,7 +413,7 @@ test('permission failures restore prior grants and rejected child grants do not 
  const f=fixture(),admin=await f.unified.getAccount(adminID)
  const version=(await f.unified.snapshot(admin)).version
  const previous=structuredClone(f.db.workspace_user_permissions)
- const user={id:userID,name:'Staff',username:'STAFF',email:'staff@example.test',rights:{'store/master':['read']}}
+ const user={id:userID,name:'Staff',username:'STAFF',email:'staff@example.test',employee:'STAFF',phone:'9123456780',rights:{'store/master':['read']}}
  f.failures.set('workspace_user_permissions:insert',1)
  await assert.rejects(()=>f.unified.mutate(admin,'user',{version,user}),e=>e.status===503)
  assert.deepEqual(f.db.workspace_user_permissions.map(({user_id,scope_id,action_id})=>({user_id,scope_id,action_id})),previous)
@@ -349,7 +424,7 @@ test('permission failures restore prior grants and rejected child grants do not 
 test('failed new account setup removes its Auth user and never leaves partial grants',async()=>{
  const f=fixture(),admin=await f.unified.getAccount(adminID)
  f.failures.set('workspace_user_permissions:insert',1)
- await assert.rejects(async()=>f.unified.mutate(admin,'user',{version:(await f.unified.snapshot(admin)).version,user:{name:'New',username:'NEW',email:'new@example.test',password:'example-password',rights:{'store/inventory':['read']}}}))
+ await assert.rejects(async()=>f.unified.mutate(admin,'user',{version:(await f.unified.snapshot(admin)).version,user:{name:'New',username:'NEW',email:'new@example.test',employee:'NEW',phone:'8123456780',password:'example-password',rights:{'store/inventory':['read']}}}))
  assert.equal(f.authUsers.size,2);assert.equal(f.db.workspace_profiles.length,2);assert.equal(f.db.workspace_user_permissions.length,1)
 })
 
@@ -623,7 +698,7 @@ test('Admin uses assigned system access and manages regular users without granti
  assert.deepEqual(allowed(catalog.orders,'orders',manager),[])
  assert.deepEqual(allowed(catalog.store,'store',manager).map(p=>p.path),['/inventory'])
  const version=()=>f.unified.snapshot(manager).then(s=>s.version)
- const input={name:'New User',username:'NEW_USER',email:'new@example.test',password:'example-password',rights:{'store/inventory':['read']},admin:true,systemAdmin:true}
+ const input={name:'New User',username:'NEW_USER',email:'new@example.test',employee:'NEW_USER',phone:'8123456780',password:'example-password',rights:{'store/inventory':['read']},admin:true,systemAdmin:true}
  const created=await f.unified.mutate(manager,'user',{version:await version(),user:input})
  assert.equal(created.user.admin,false);assert.equal(created.user.systemAdmin,false)
  await assert.rejects(async()=>f.unified.mutate(manager,'user',{version:await version(),user:{...input,id:created.user.id,rights:{'store/master':['read']}}}),e=>e.status===403)

@@ -39,12 +39,13 @@ if (!state.id && viewToken) {
 	sessionStorage.removeItem(viewKey);
 	location.reload();
 }
-export async function save(action, data) {
+export async function save(action, data, onValidationError) {
 	try {
 		const result = await request(action, { ...data, version: state.version });
 		state.version = result.version;
 		return result;
 	} catch (error) {
+		onValidationError?.(error.message);
 		const {notify} = await import('./notifications.js');
 		notify(error.message, 'error');
 		return null;

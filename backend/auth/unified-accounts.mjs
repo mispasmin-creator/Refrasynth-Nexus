@@ -8,6 +8,8 @@ import {allowed,canOpenUserSession} from '../../frontend/src/workspace/shared/ac
 const fields='id,username,full_name,email,phone,employee_id,department,designation,photo_url,is_super_admin,is_admin,is_active,created_at,updated_at'
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status})}
 const hash=value=>createHash('sha256').update(value).digest('hex')
+const phoneIdentity=value=>String(value||'').replace(/[\s()-]/g,'').replace(/^\+91(?=[0-9]{10}$)/,'')
+const employeeIdentity=value=>String(value||'').trim().toLowerCase()
 const check=result=>{if(result.error)fail('Unified database request failed. Check the connection and workspace tables.',503);return result.data}
 const uid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)
 
@@ -121,7 +123,9 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   const result={}
   for(const [key,column]of Object.entries({name:'full_name',email:'email',phone:'phone',employee:'employee_id',department:'department',designation:'designation'}))result[column]=String(input[key]||'').trim().slice(0,key==='email'?254:80)
   if(!result.full_name)fail('Please enter a name.')
+  if(!result.employee_id)fail('Employee ID is required.')
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email))fail('A valid email address is required for unified accounts.')
+  if(!result.phone)fail('Mobile number is required.')
   if(!validPhone(result.phone))fail(phoneError)
   if(input.photo&&(!/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+=*$/.test(input.photo)||input.photo.length>2800000))fail('Choose a JPG or PNG under 2 MB.')
   result.photo_url=input.photo||''
@@ -182,6 +186,15 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   if(action==='profile'){
    const data=profileData(input)
    if(data.email.toLowerCase()!==fresh.email.toLowerCase())fail('Ask an administrator to change the login email through Edit User.')
+   if(data.employee_id){
+    const pattern=data.employee_id.replace(/[\\%_]/g,character=>'\\'+character)
+    const matches=await rows(client.from('workspace_profiles').select('id,employee_id').ilike('employee_id',pattern))
+    if(matches.some(profile=>profile.id!==fresh.id&&employeeIdentity(profile.employee_id)===employeeIdentity(data.employee_id)))fail('Employee ID already belongs to another user.',409)
+   }
+   const mobile=phoneIdentity(data.phone)
+   const variants=[...new Set([data.phone,mobile,...(/^[0-9]{10}$/.test(mobile)?['+91'+mobile]:[])])]
+   const matchingPhones=await rows(client.from('workspace_profiles').select('id,phone').in('phone',variants))
+   if(matchingPhones.some(profile=>profile.id!==fresh.id&&phoneIdentity(profile.phone)===mobile))fail('Mobile number already belongs to another user.',409)
    check(await client.from('workspace_profiles').update(data).eq('id',fresh.id))
    const updated=await getAccount(fresh.id)
    const user=fresh.impersonation?{...updated,rights:fresh.rights,impersonation:fresh.impersonation}:updated
@@ -215,6 +228,8 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   if(!/^[a-zA-Z0-9_.-]{2,48}$/.test(name))fail('Use 2–48 letters, digits, dots, underscores or hyphens for the username.')
   if(current.users.some(a=>a.id!==previous?.id&&a.username.toLowerCase()===name.toLowerCase()))fail('Username already exists.')
   if(current.users.some(a=>a.id!==previous?.id&&a.email&&a.email.toLowerCase()===data.email.toLowerCase()))fail('Email already belongs to another user.')
+  if(data.employee_id&&current.users.some(a=>a.id!==previous?.id&&employeeIdentity(a.employee)===employeeIdentity(data.employee_id)))fail('Employee ID already belongs to another user.',409)
+  if(data.phone&&current.users.some(a=>a.id!==previous?.id&&phoneIdentity(a.phone)===phoneIdentity(data.phone)))fail('Mobile number already belongs to another user.')
   if(input.password||!previous)validatePassword(input.password)
   const rights=input.rights||{}
   validateRights(rights)

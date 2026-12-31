@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
@@ -244,8 +244,8 @@ body.dark .rfs-card.rfs-kpi,[data-night] .rfs-card.rfs-kpi {color:color-mix(in s
 .rfs-table :is(th,td):last-child {border-right:0!important}
 .rfs-table tbody tr:last-child td {border-bottom:0!important}
 .rfs-table tbody tr:hover td {background:var(--rfs-wash)}
-.rfs-directory-table {min-width:940px!important}
-.rfs-directory-table :is(th,td):is(:nth-child(1),:nth-child(n+6)) {text-align:center!important;padding-inline:5px!important}
+.rfs-directory-table {min-width:1050px!important}
+.rfs-directory-table :is(th,td):is(:nth-child(1),:nth-child(n+7)) {text-align:center!important;padding-inline:5px!important}
 .rfs-table td[colspan] {height:65px!important;text-align:center!important}
 .rfs-table-name {display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;min-width:0;width:100%;text-align:left}
 .rfs-table-name > span:last-child {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
@@ -603,13 +603,77 @@ const indianMobileError = "Enter a 10-digit Indian mobile number starting with 6
 function indianPhoneValue(value) {
 	return String(value || "").replace(/[\s()-]/g, "").replace(/^\+91(?=[0-9]{10}$)/, "");
 }
+function duplicateIdentityError(accounts, ownId, key, value) {
+	if (!["email", "employee", "phone"].includes(key)) return "";
+	const normalize = (text) => key === "phone" ? indianPhoneValue(text) : String(text || "").trim().toLowerCase();
+	const normalized = normalize(value);
+	if (!normalized || !accounts.some((a) => a.id !== ownId && normalize(a[key]) === normalized)) return "";
+	return key === "email" ? "This email already belongs to another user. Choose another."
+		: key === "phone" ? "This mobile number already belongs to another user. Choose another."
+		: "This Employee ID already exists. Choose another.";
+}
 function contactError(key, value, requireEmail = false) {
 	const text = String(value || "").trim();
 	if (key === "email" && ((requireEmail && !text) || (text && !emailPattern.test(text))))
 		return "Enter a valid Gmail address ending exactly with @gmail.com, e.g. name@gmail.com.";
+	if (key === "phone" && !text) return "Mobile number is required.";
 	if (key === "phone" && text && !indianMobilePattern.test(indianPhoneValue(text)))
 		return indianMobileError;
 	return "";
+}
+function fieldForError(message) {
+	return /employee/i.test(message) ? "employee" : /mobile|phone/i.test(message) ? "phone"
+		: /email|gmail/i.test(message) ? "email" : /username|user id/i.test(message) ? "username"
+		: /current password/i.test(message) ? "current" : /password/i.test(message) ? "password"
+		: /name/i.test(message) ? "name" : null;
+}
+function profileDraftError(draft, accounts, ownId, requireEmail) {
+	for (const [key, message] of [["name", "Enter a full name."], ["employee", "Employee ID is required."], ["phone", "Mobile number is required."]])
+		if (!String(draft[key] || "").trim()) return [key, message];
+	for (const key of ["email", "phone", "employee"]) {
+		const error = contactError(key, draft[key], requireEmail) || duplicateIdentityError(accounts, ownId, key, draft[key]);
+		if (error) return [key, error];
+	}
+	return null;
+}
+function credentialDraftError(draft, confirmation, accounts, ownId, passwordRequired) {
+	if (!userIdPattern.test(draft.username)) return ["username", "Enter a valid User ID (2–48 letters, digits, dots, underscores or hyphens)."];
+	if (accounts.some(a => a.id !== ownId && username(a).toLowerCase() === draft.username.trim().toLowerCase())) return ["username", "This User ID already exists. Choose another."];
+	if (passwordRequired && !draft.password) return ["password", "Password is required."];
+	if (draft.password && (draft.password.length < 10 || draft.password.length > 128)) return ["password", "Use 10–128 characters for the password."];
+	if ((draft.password || confirmation) && draft.password !== confirmation) return ["confirmPassword", "Passwords do not match."];
+	return null;
+}
+function showFieldError(root, field, message, toast = true, focus = true) {
+	const input = root?.querySelector(`[name="${field}"]`);
+	input?.dispatchEvent(new CustomEvent("rfs-field-error", { detail: message }));
+	if (focus) input?.focus();
+	if (toast) notify(message, "warning");
+}
+function useUnsavedChanges(value) {
+	const [saved, setSaved] = useState(value);
+	const dirty = saved !== value;
+	const live = useRef(dirty);
+	useLayoutEffect(() => { live.current = dirty; }, [dirty]);
+	const confirmDiscard = () => !live.current || window.confirm("You have unsaved changes. Discard them?");
+	useEffect(() => {
+		if (!dirty) return;
+		const unload = (event) => {
+			if (!live.current) return;
+			event.preventDefault();
+			event.returnValue = "";
+		};
+		const navigate = (event) => {
+			const target = event.target.closest?.('#sidebar [data-page], #home, #admin, #rail-logout, #logout, [data-rfs-admin-root] [role="tab"]');
+			if (!target || target.matches(':disabled,[aria-disabled="true"],.chosen,[aria-selected="true"]')) return;
+			if (!confirmDiscard()) { event.preventDefault(); event.stopImmediatePropagation(); }
+			else live.current = false;
+		};
+		window.addEventListener("beforeunload", unload);
+		document.addEventListener("click", navigate, true);
+		return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); };
+	}, [dirty]);
+	return { confirmDiscard, markClean(next = value) { live.current = false; setSaved(next); } };
 }
 function credentialNotice(field, message) {
 	const userId = field === "username";
@@ -758,6 +822,14 @@ function Field({
 }) {
 	const [visible, setVisible] = useState(false);
 	const id = useId();
+	const inputRef = useRef(null);
+	const [error, setError] = useState("");
+	useEffect(() => {
+		const input = inputRef.current;
+		const report = (event) => setError(event.detail);
+		input.addEventListener("rfs-field-error", report);
+		return () => input.removeEventListener("rfs-field-error", report);
+	}, []);
 	return (
 		<label className={`rfs-field ${className}`} htmlFor={id}>
 			<span className="rfs-field-label" title={label}>
@@ -775,10 +847,23 @@ function Field({
 					</span>
 				)}
 				<input
+					ref={inputRef}
 					id={id}
 					maxLength={props.type === "tel" ? 16 : password ? 128 : 80}
 					required={required}
 					{...props}
+					aria-invalid={error ? "true" : undefined}
+					aria-describedby={[props["aria-describedby"], error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
+					onChange={(event) => { setError(""); props.onChange?.(event); }}
+					onInvalid={(event) => {
+						event.preventDefault();
+						const message = event.currentTarget.validity.valueMissing ? `${label} is required.` : event.currentTarget.validationMessage;
+						setError(message);
+						if (event.currentTarget.form?.querySelector(":invalid") === event.currentTarget) {
+							event.currentTarget.focus();
+							if (props.onInvalid) props.onInvalid(event); else notify(message, "warning");
+						}
+					}}
 					type={
 						password ? (visible ? "text" : "password") : props.type || "text"
 					}
@@ -796,6 +881,7 @@ function Field({
 					</button>
 				)}
 			</span>
+			{error && <small id={`${id}-error`} role="status" style={{ color: "var(--theme-danger)", fontSize: 12 }}>{error}</small>}
 		</label>
 	);
 }
@@ -832,26 +918,33 @@ function ProfileFields({
 					pattern={key === "email" ? emailPattern.source : key === "phone" ? indianMobilePattern.source : undefined}
 					maxLength={key === "phone" ? 10 : key === "email" ? 254 : 80}
 					inputMode={key === "phone" ? "numeric" : key === "email" ? "email" : undefined}
-					required={key === "name" || (requireEmail && key === "email")}
+					required={key === "name" || key === "employee" || key === "phone" || (requireEmail && key === "email")}
 					readOnly={readOnly}
 					value={key === "phone" ? indianPhoneValue(draft.phone) : draft[key] || ""}
 					onBlur={(e) => {
 						const error = contactError(key, e.target.value, requireEmail);
-						if (error) notify(error, "warning");
+						if (error) {
+							e.target.dispatchEvent(new CustomEvent("rfs-field-error", { detail: error }));
+							notify(error, "warning");
+						}
 						else onFieldBlur?.(key, e.target.value);
 					}}
 					onInvalid={key === "email" || key === "phone" ? (e) => {
 						e.preventDefault();
 						e.currentTarget.focus();
-						notify(contactError(key, e.currentTarget.value, requireEmail) || "Enter a valid Gmail address ending exactly with @gmail.com.", "warning");
+						const error = contactError(key, e.currentTarget.value, requireEmail) || "Enter a valid Gmail address ending exactly with @gmail.com.";
+						e.currentTarget.dispatchEvent(new CustomEvent("rfs-field-error", { detail: error }));
+						notify(error, "warning");
 					} : undefined}
 					onPaste={key === "phone" && !readOnly ? (e) => {
 						e.preventDefault();
 						const pasted = indianPhoneValue(e.clipboardData.getData("text"));
 						const input = e.currentTarget;
 						const next = input.value.slice(0, input.selectionStart ?? 0) + pasted + input.value.slice(input.selectionEnd ?? input.value.length);
-						if (/^[0-9]{0,10}$/.test(next)) setDraft({ ...draft, phone: next });
-						else notify(indianMobileError, "warning");
+						const error = /^[0-9]{0,10}$/.test(next) ? "" : indianMobileError;
+						input.dispatchEvent(new CustomEvent("rfs-field-error", { detail: error }));
+						if (!error) setDraft({ ...draft, phone: next });
+						else notify(error, "warning");
 					} : undefined}
 					onChange={(e) => {
 						if (key === "phone" && !/^[0-9]{0,10}$/.test(e.target.value)) return;
@@ -1486,6 +1579,10 @@ function UserWizard({
 	const [step, setStep] = useState(initialStep);
 	const [saving, setSaving] = useState(false);
 	const formId = useId();
+	const [confirmation, setConfirmation] = useState("");
+	const unsaved = useUnsavedChanges(JSON.stringify({ draft, confirmation }));
+	const pendingError = useRef(null);
+	const closeWizard = () => { if (!saving && unsaved.confirmDiscard()) onClose(); };
 	const savePending = useRef(false);
 	const form = useRef(null);
 	const content = useRef(null);
@@ -1495,6 +1592,11 @@ function UserWizard({
 		node.scrollTop = 0;
 		const frame = requestAnimationFrame(() => {
 			node.scrollTop = 0;
+			if (pendingError.current) {
+				const [field, message] = pendingError.current;
+				pendingError.current = null;
+				showFieldError(form.current, field, message, false);
+			}
 		});
 		return () => cancelAnimationFrame(frame);
 	}, [step]);
@@ -1509,55 +1611,34 @@ function UserWizard({
 		[],
 	);
 	function duplicateProfileField(key, value) {
-		if (key !== "email" && key !== "employee") return false;
-		const normalized = String(value || "").trim().toLowerCase();
-		if (!normalized || !accounts.some((a) =>
-			a.id !== original?.id && String(a[key] || "").trim().toLowerCase() === normalized,
-		)) return false;
-		notify(key === "email"
-			? "This email already belongs to another user. Choose another."
-			: "This Employee ID already exists. Choose another.", "warning");
-		return true;
+		const error = duplicateIdentityError(accounts, original?.id, key, value);
+		if (error) showFieldError(form.current, key, error, true, false);
+		return Boolean(error);
+	}
+	function reportError(field, message, toast = true, focus = true) {
+		if (!field) return;
+		if (form.current?.querySelector(`[name="${field}"]`)) showFieldError(form.current, field, message, toast, focus);
+		else {
+			pendingError.current = [field, message];
+			setStep(["username", "password", "confirmPassword"].includes(field) ? 1 : 0);
+			if (toast) notify(message, "warning");
+		}
 	}
 	async function submit(event) {
 		event.preventDefault();
 		if (savePending.current || saving || (step === 3 && preview)) return;
-		if (!draft.name.trim())
-			return notify("Enter a full name.", "warning");
-		const invalidContact = contactError("email", draft.email, unified) || contactError("phone", draft.phone);
-		if (invalidContact) return notify(invalidContact, "warning");
-		if (duplicateProfileField("email", draft.email) || duplicateProfileField("employee", draft.employee))
-			return;
-		if (step === 1 || step === 3) {
-			if (!userIdPattern.test(draft.username))
-				return credentialNotice("username");
-			if (
-				accounts.some(
-					(a) =>
-						a.id !== original?.id &&
-						username(a).toLowerCase() === draft.username.toLowerCase(),
-				)
-			)
-				return credentialNotice(
-					"username",
-					"This User ID already exists. Choose another.",
-				);
-			if (!preview && !original && !draft.password)
-				return credentialNotice("password", "Password is required.");
-			if (
-				draft.password &&
-				(draft.password.length < 10 || draft.password.length > 128)
-			)
-				return credentialNotice("password");
-		}
+		const error = profileDraftError(draft, accounts, original?.id, unified)
+			|| ((step === 1 || step === 3) && credentialDraftError(draft, confirmation, accounts, original?.id, !preview && !original));
+		if (error) return reportError(...error);
 		if (step < 3) return setStep(step + 1);
 		savePending.current = true;
 		setSaving(true);
 		try {
 			const user = { ...draft, name: draft.name.trim() };
 			if (!user.password) delete user.password;
-			const result = await save("user", { user });
+			const result = await save("user", { user }, message => reportError(fieldForError(message), message, false));
 			if (result?.user) {
+				unsaved.markClean();
 				onSaved(result.user, original);
 				onClose();
 			}
@@ -1572,16 +1653,14 @@ function UserWizard({
 			subtitle={original ? "Update user account" : "Create a new user account"}
 			locked={saving}
 			Icon={original ? UserRound : UserRoundPlus}
-			onClose={() => {
-				if (!saving) onClose();
-			}}
+			onClose={closeWizard}
 			drawer
 			footer={
 				<>
 					<span className="mr-auto">
 						<AccessSummary account={draft} catalog={catalog} />
 					</span>
-					<Button onClick={onClose} disabled={saving}>
+					<Button onClick={closeWizard} disabled={saving}>
 						Cancel
 					</Button>
 					{step > 0 && (
@@ -1708,11 +1787,8 @@ function UserWizard({
 										value={draft.username}
 										onInvalid={invalidCredential}
 										onBlur={(e) => {
-											if (e.target.value && !userIdPattern.test(e.target.value))
-												credentialNotice("username");
-											else if (e.target.value && accounts.some((a) =>
-												a.id !== original?.id && username(a).toLowerCase() === e.target.value.trim().toLowerCase(),
-											)) credentialNotice("username", "This User ID already exists. Choose another.");
+											const error = credentialDraftError({ ...draft, password: "" }, "", accounts, original?.id, false);
+											if (e.target.value && error) reportError(...error, true, false);
 										}}
 										onChange={(e) =>
 											setDraft({ ...draft, username: e.target.value.trim() })
@@ -1731,13 +1807,18 @@ function UserWizard({
 										onInvalid={invalidCredential}
 										onBlur={(e) => {
 											if (e.target.value && e.target.value.length < 10)
-												credentialNotice("password");
+												reportError("password", "Use 10–128 characters for the password.", true, false);
 										}}
 										onChange={(e) =>
 											setDraft({ ...draft, password: e.target.value })
 										}
 									/>
 								</div>
+								<Field password label="Confirm Password" name="confirmPassword"
+									required={Boolean(draft.password)} disabled={preview}
+									autoComplete="new-password" value={confirmation}
+									onChange={e => setConfirmation(e.target.value)}
+									onBlur={() => { if (confirmation && confirmation !== draft.password) reportError("confirmPassword", "Passwords do not match.", true, false); }} />
 								<Notice>
 									{original
 										? "Leave the password blank to keep the existing password."
@@ -1837,25 +1918,24 @@ function Credentials({ account, accounts, preview, onClose, onSaved }) {
 	});
 	const [saving, setSaving] = useState(false);
 	const id = useId();
+	const [confirmation, setConfirmation] = useState("");
+	const unsaved = useUnsavedChanges(JSON.stringify({ draft, confirmation }));
+	const closeCredentials = () => { if (!saving && unsaved.confirmDiscard()) onClose(); };
+	const report = (field, message, toast = true) => showFieldError(document.getElementById(id), field, message, toast);
 	async function submit(e) {
 		e.preventDefault();
 		if (preview || saving) return;
 		const name = draft.username.trim();
-		if (
-			accounts.some(
-				(a) =>
-					a.id !== account.id &&
-					username(a).toLowerCase() === name.toLowerCase(),
-			)
-		)
-			return notify("Choose a unique username.", "warning");
+		const error = credentialDraftError({ ...draft, username: name }, confirmation, accounts, account.id, false);
+		if (error) return report(...error);
 		const user = { ...account, username: name };
 		delete user.password;
 		if (draft.password) user.password = draft.password;
 		setSaving(true);
 		try {
-			const result = await save("user", { user });
+			const result = await save("user", { user }, message => report(fieldForError(message), message, false));
 			if (result?.user) {
+				unsaved.markClean();
 				onSaved(result.user, account);
 				onClose();
 			}
@@ -1869,10 +1949,10 @@ function Credentials({ account, accounts, preview, onClose, onSaved }) {
 			subtitle="Update login ID or change password"
 			locked={saving}
 			Icon={KeyRound}
-			onClose={onClose}
+			onClose={closeCredentials}
 			footer={
 				<>
-					<Button onClick={onClose} disabled={saving}>
+					<Button onClick={closeCredentials} disabled={saving}>
 						Cancel
 					</Button>
 					<Button primary type="submit" form={id} disabled={preview || saving}>
@@ -1889,6 +1969,7 @@ function Credentials({ account, accounts, preview, onClose, onSaved }) {
 				<div className="rfs-fields" data-cols="2">
 					<Field
 						label="User ID"
+						name="username"
 						prefix="@"
 						required
 						pattern="[a-zA-Z0-9_.\-]{2,48}"
@@ -1899,6 +1980,7 @@ function Credentials({ account, accounts, preview, onClose, onSaved }) {
 					<Field
 						password
 						label="New Password (Optional)"
+						name="password"
 						placeholder="Enter new password"
 						minLength={10}
 						autoComplete="new-password"
@@ -1906,6 +1988,9 @@ function Credentials({ account, accounts, preview, onClose, onSaved }) {
 						onChange={(e) => setDraft({ ...draft, password: e.target.value })}
 					/>
 				</div>
+				<Field password label="Confirm New Password" name="confirmPassword" required={Boolean(draft.password)}
+					autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)}
+					onBlur={() => { if (confirmation && confirmation !== draft.password) showFieldError(document.getElementById(id), "confirmPassword", "Passwords do not match.", true, false); }} />
 				<Notice>Leave the password blank to keep the existing password.</Notice>
 			</form>
 		</Modal>
@@ -1921,23 +2006,34 @@ function Profile({
 }) {
 	const photoInput = useRef(null);
 	const [draft, setDraft] = useState({ ...active });
+	const profileForm = useRef(null);
+	const savedProfile = useRef(draft);
+	const [passwordDraft, setPasswordDraft] = useState({});
+	const unsaved = useUnsavedChanges(JSON.stringify({ draft, passwordDraft }));
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
 	const connected = Boolean(active.accountSource);
 	const adminView = Boolean(state.impersonation && state.id === active.id);
 	const canPassword =
 		!connected || typeof updateConnectedPassword === "function";
+	function checkDuplicate(key, value) {
+		const error = duplicateIdentityError(accounts, active.id, key, value);
+		if (error) showFieldError(profileForm.current, key, error, true, false);
+		return Boolean(error);
+	}
 	async function submit(e) {
 		e.preventDefault();
 		if (connected || busy) return;
-		if (!draft.name.trim())
-			return notify("Enter a full name.", "warning");
+		const error = profileDraftError(draft, accounts, active.id, true);
+		if (error) return showFieldError(profileForm.current, ...error);
 		setBusy(true);
 		try {
 			const result = await save("profile", {
 				user: { ...draft, name: draft.name.trim() },
-			});
+			}, message => showFieldError(profileForm.current, fieldForError(message), message, false));
 			if (result?.user) {
+				savedProfile.current = draft;
+				unsaved.markClean(JSON.stringify({ draft, passwordDraft: {} }));
 				Object.assign(active, result.user);
 				setMessage("Profile saved successfully.");
 				refresh?.();
@@ -1965,18 +2061,25 @@ function Profile({
 		if (!canPassword || busy) return;
 		const data = Object.fromEntries(new FormData(e.currentTarget));
 		const form = e.currentTarget;
+		if (data.password !== data.confirmPassword) return showFieldError(form, "confirmPassword", "Passwords do not match.");
+		if (!adminView && JSON.stringify(draft) !== JSON.stringify(savedProfile.current)
+			&& !window.confirm("Updating your password reloads this page. Discard unsaved profile changes?")) return;
+		delete data.confirmPassword;
 		setBusy(true);
 		try {
 			const result = connected
 				? await updateConnectedPassword(data)
-				: await save("password", data);
+				: await save("password", data, message => showFieldError(form, fieldForError(message), message, false));
 			if (result) {
+				setPasswordDraft({});
+				unsaved.markClean(JSON.stringify({ draft: savedProfile.current, passwordDraft: {} }));
 				if (adminView) {
 					form.reset();
 					notify(`Password updated for ${active.name}.`, "success");
 				} else location.reload();
 			}
 		} catch (error) {
+			showFieldError(form, fieldForError(error.message || "Password update failed."), error.message || "Unable to update password.", false);
 			notify(error.message || "Unable to update password.", "error");
 		} finally {
 			setBusy(false);
@@ -1985,7 +2088,7 @@ function Profile({
 	return (
 		<div className="rfs-profile-grid">
 			<div className="rfs-card">
-				<form onSubmit={submit} data-rfs-form>
+				<form ref={profileForm} onSubmit={submit} data-rfs-form>
 					<div className="rfs-head">
 						<Heading Icon={UserRound}>Profile Information</Heading>
 						{!connected && (
@@ -2035,6 +2138,8 @@ function Profile({
 						setDraft={setDraft}
 						full
 						readOnly={connected}
+						requireEmail={!connected}
+						onFieldBlur={connected ? undefined : checkDuplicate}
 					/>
 					{message && (
 						<output role="status" className="text-xs text-emerald-600">
@@ -2045,7 +2150,8 @@ function Profile({
 			</div>
 			<div className="rfs-card">
 				<Heading Icon={LockKeyhole}>Update Password</Heading>
-				<form onSubmit={password} data-rfs-form className="rfs-password-form">
+				<form onSubmit={password} data-rfs-form className="rfs-password-form"
+					onInput={e => setPasswordDraft(Object.fromEntries(new FormData(e.currentTarget)))}>
 					{!adminView && (
 						<Field
 							password
@@ -2073,6 +2179,12 @@ function Profile({
 						minLength={10}
 						disabled={!canPassword}
 					/>
+					<Field password label="Confirm New Password" name="confirmPassword" autoComplete="new-password"
+						placeholder="Re-enter new password" required disabled={!canPassword}
+						onBlur={e => {
+							const password = e.target.form.elements.namedItem("password").value;
+							if (e.target.value && password !== e.target.value) showFieldError(e.target.form, "confirmPassword", "Passwords do not match.", true, false);
+						}} />
 					<small className={ui.muted}>Minimum 10 characters.</small>
 					<Button
 						primary
@@ -2100,6 +2212,8 @@ function ChangeRole({ account, onClose, onSaved }) {
 			? "admin"
 			: "user";
 	const [nextRole, setNextRole] = useState(currentRole);
+	const unsaved = useUnsavedChanges(nextRole);
+	const closeRole = () => { if (!saving && unsaved.confirmDiscard()) onClose(); };
 	const [saving, setSaving] = useState(false);
 	const pending = useRef(false);
 	const selectId = useId();
@@ -2113,6 +2227,7 @@ function ChangeRole({ account, onClose, onSaved }) {
 				role: nextRole,
 			});
 			if (result?.user) {
+				unsaved.markClean();
 				onSaved(result.user, account);
 				onClose();
 			}
@@ -2127,11 +2242,11 @@ function ChangeRole({ account, onClose, onSaved }) {
 			title="Change Role"
 			subtitle={account.name}
 			Icon={ShieldCheck}
-			onClose={onClose}
+			onClose={closeRole}
 			locked={saving}
 			footer={
 				<>
-					<Button disabled={saving} onClick={onClose}>
+					<Button disabled={saving} onClick={closeRole}>
 						Cancel
 					</Button>
 					<Button
@@ -2196,7 +2311,7 @@ function UserDirectory({
 	];
 	const people = accounts.filter(
 		(a) =>
-			[a.name, username(a), a.department, a.designation]
+			[a.name, username(a), a.employee, a.department, a.designation]
 				.join(" ")
 				.toLowerCase()
 				.includes(query.toLowerCase()) &&
@@ -2350,6 +2465,8 @@ function UserDirectory({
 							{/* Name */}
 							<col />
 							{/* User ID */}
+							<col style={{ width: 110 }} />
+							{/* Employee ID */}
 							<col />
 							{/* Department */}
 							<col />
@@ -2371,6 +2488,7 @@ function UserDirectory({
 									"Sr No",
 									"Name",
 									"User ID",
+									"Employee ID",
 									"Department",
 									"Designation",
 									"Role",
@@ -2402,6 +2520,9 @@ function UserDirectory({
 									</td>
 									<td className={ui.cell} title={`@${username(a)}`}>
 										@{username(a)}
+									</td>
+									<td className={ui.cell} title={a.employee || "—"}>
+										{a.employee || "—"}
 									</td>
 									<td className={ui.cell} title={a.department || "—"}>
 										{a.department || "—"}
@@ -2470,7 +2591,7 @@ function UserDirectory({
 							{!people.length && (
 								<tr>
 									<td
-										colSpan={10}
+										colSpan={11}
 										className={`${ui.cell} py-8 text-center text-[var(--theme-muted)]`}
 									>
 										No matching users
