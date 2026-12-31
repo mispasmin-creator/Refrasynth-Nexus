@@ -711,11 +711,12 @@ header #logout {
 	position: relative;
 	overflow: hidden;
 	transition:
-		background 0.3s,
-		transform 0.2s;
+		background-color 160ms var(--rfs-motion-spring, ease-out),
+		filter 120ms var(--rfs-motion-spring, ease-out),
+		opacity 120ms var(--rfs-motion-spring, ease-out);
 }
-#login .ms-submit:active {
-	transform: scale(0.97);
+#login .ms-submit:active:not(:disabled) {
+	filter: brightness(.93);
 }
 #login .ms-submit:after {
 	content: "";
@@ -731,7 +732,7 @@ header #logout {
 	pointer-events: none;
 }
 #login .ms-submit:hover:after {
-	animation: ms-shine 0.8s;
+	animation: none;
 }
 @keyframes ms-shine {
 	to {
@@ -753,7 +754,24 @@ header #logout {
 	border-color: #ef4444;
 }
 #login.ms-failed .ms-shell {
-	animation: ms-shake 0.4s;
+	animation: none;
+}
+#login:is(.ms-success, .ms-failed) .ms-submit svg,
+#login .ms-error:not(:empty) {
+	animation: ms-result-in 160ms ease-out;
+}
+#login .ms-result-mark {
+	stroke-dasharray: 30;
+	stroke-dashoffset: 0;
+	animation: ms-result-draw 180ms ease-out;
+}
+@keyframes ms-result-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+@keyframes ms-result-draw {
+	from { stroke-dashoffset: 30; }
+	to { stroke-dashoffset: 0; }
 }
 @media (max-width: 760px) {
 	#login .ms-stage {

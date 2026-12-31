@@ -522,6 +522,8 @@ try {
 
 		form.addEventListener("input", () => {
 			if (submitting) return;
+			if (login.classList.contains("ms-failed"))
+				button.innerHTML = `${setup ? "Create administrator" : "Sign In"} ${I.ArrowRight}`;
 			login.classList.remove("ms-failed");
 			output.textContent = "";
 			update();
@@ -565,11 +567,6 @@ try {
 				button.disabled = true;
 				login.classList.add("ms-busy");
 				reaction.textContent = "Synchronizing transmission…";
-				if (!motion.matches)
-					button.animate(
-						[{ scale: 1 }, { scale: 0.96 }, { scale: 1.02 }, { scale: 1 }],
-						{ duration: 350 },
-					);
 				button.textContent = setup ? "Creating administrator…" : "Signing in…";
 				delete data.confirm;
 				await request(setup ? "setup" : "login", data);
@@ -583,19 +580,21 @@ try {
 				login.classList.add("ms-success");
 				arrange(10, true);
 				reaction.textContent = "Welcome aboard!";
-				button.textContent = "Success!";
+				button.innerHTML = `${icon('<path class="ms-result-mark" d="m5 12 4 4L19 6"/>')} Success!`;
 				if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
 					await new Promise((resolve) => setTimeout(resolve, 1000));
 				location.reload();
 			} catch (error) {
-				output.textContent =
-					error?.message || "Unable to sign in. Please try again.";
+				const message = error?.message || "Unable to sign in. Please try again.";
+				output.textContent = /^Username(?:, email)? or password incorrect, or account inactive\.$/i.test(message)
+					? "Username or password incorrect."
+					: message;
 				login.classList.remove("ms-busy");
 				login.classList.add("ms-failed");
 				reaction.textContent = "Oops! Try again.";
 				submitting = false;
 				button.disabled = false;
-				button.innerHTML = `${setup ? "Create administrator" : "Sign In"} ${I.ArrowRight}`;
+				button.innerHTML = `${icon('<path class="ms-result-mark" d="m7 7 10 10M17 7 7 17"/>')} Try again`;
 			}
 		};
 	}

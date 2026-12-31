@@ -1,0 +1,248 @@
+/* Shared presentation-only motion. No geometry or resting-state overrides. */
+@media screen {
+  :root {
+    --rfs-motion-fast: 120ms;
+    --rfs-motion-normal: 160ms;
+    /* Monotonic fallback: quick response and a soft settle, without overshoot. */
+    --rfs-motion-spring: cubic-bezier(.16, .8, .3, 1);
+    --rfs-motion-ease: var(--rfs-motion-spring);
+  }
+
+  @supports (animation-timing-function: linear(0, 1)) {
+    :root {
+      /* Sampled, normalized critically damped step response (omega * T = 7).
+         CSS interpolates it; no physics loop or per-frame JavaScript needed. */
+      --rfs-motion-spring: linear(0, .157 10%, .412 20%, .625 30%,
+        .775 40%, .871 50%, .929 60%, .963 70%, .983 80%, .994 90%, 1);
+    }
+  }
+
+  /* Higher-specificity legacy tab rules keep their paint properties while
+     sharing the same settling curve as the other interaction surfaces. */
+  html body #root :is([role="tab"], [data-slot="tabs-trigger"],
+    .receipt-tab-pills button, .receipt-filter-pills button,
+    .segmented-control button, .tab-pills button, .segment-tabs button) {
+    transition-timing-function: var(--rfs-motion-spring);
+  }
+
+  /* Enumerate paint properties so dimensions and table layout never transition. */
+  html body :is(button, a[href], summary, [role="button"], [role="tab"],
+    [role="checkbox"], [role="radio"], [role="switch"],
+    [role="option"], [role="menuitem"], [role="menuitemcheckbox"],
+    [role="menuitemradio"], input, select, textarea) {
+    transition-property: background-color, border-color, color, box-shadow,
+      outline-color, opacity, filter;
+    transition-duration: var(--rfs-motion-fast);
+    transition-timing-function: var(--rfs-motion-ease);
+  }
+
+  /* Brightness is temporary, retains each control's palette and avoids movement.
+     Restricted controls keep their existing appearance and click handling. */
+  @media (hover: hover) and (pointer: fine) {
+    html body :is(button, a[href], [role="button"], [role="tab"],
+      [role="option"], [role="menuitem"]):hover:not(:disabled,
+      [disabled], [aria-disabled="true"], [data-disabled],
+      [data-workspace-restricted], [inert] *) {
+      filter: brightness(.97);
+    }
+  }
+
+  html body :is(button, a[href], [role="button"], [role="tab"],
+    [role="checkbox"], [role="radio"], [role="switch"],
+    input[type="checkbox"], input[type="radio"]):active:not(:disabled,
+    [disabled], [aria-disabled="true"], [data-disabled],
+    [data-workspace-restricted], [inert] *) {
+    filter: brightness(.93);
+  }
+
+  /* Keep native / existing focus rings; only supply one where none is defined. */
+  :where(html body) :where(button, a[href], [role="button"], input, select, textarea):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  html body :is([data-slot="checkbox-indicator"], [data-slot="radio-group-indicator"]) {
+    animation: rfs-feedback-in var(--rfs-motion-fast) var(--rfs-motion-ease);
+  }
+
+  /* Retain existing transform-based thumb and sidebar behavior. */
+  html body :is([data-slot="switch-thumb"], [data-slot="sidebar-container"],
+    [data-slot="sidebar-gap"], #sidebar, .workspace) {
+    transition-duration: var(--rfs-motion-normal);
+    transition-timing-function: var(--rfs-motion-ease);
+  }
+  html body [data-slot="switch-thumb"] {
+    transition-property: transform, translate;
+  }
+
+  /* Temporary neutral highlight: no outline or blue tint while travelling. */
+  html body .rfs-lg-switch.rfs-lg-sidebar-switch {
+    background: rgb(128 128 128 / 16%);
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    filter: none;
+  }
+
+  /* Fade containers, never individual records. Existing mounts trigger entry;
+     there are no added keys, wrappers, timers or route state changes. */
+  html body :is([role="tabpanel"], [data-workspace-tab]):not([hidden]):not([data-state="inactive"]),
+  html body main > :not(table, thead, tbody, tfoot, tr, style, script),
+  html body .full > iframe {
+    animation: rfs-feedback-in var(--rfs-motion-normal) var(--rfs-motion-ease);
+  }
+
+  /* Opacity preserves Radix positioning, sheet transforms and native geometry.
+     Different names let Radix detect exit and retain content until it finishes. */
+  html body :is([data-slot="dialog-overlay"], [data-slot="dialog-content"],
+    [data-slot="sheet-overlay"], [data-slot="sheet-content"],
+    [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+    [data-slot="hover-card-content"], [data-slot="tooltip-content"])[data-state="open"],
+  html body [role="dialog"]:not([data-state]):not([hidden]),
+  html body dialog[open]:not([data-workspace-toasts]) {
+    animation: rfs-feedback-in var(--rfs-motion-normal) var(--rfs-motion-ease);
+  }
+
+  html body :is([data-slot="dialog-overlay"], [data-slot="dialog-content"],
+    [data-slot="sheet-overlay"], [data-slot="sheet-content"],
+    [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+    [data-slot="hover-card-content"], [data-slot="tooltip-content"])[data-state="closed"] {
+    animation: rfs-feedback-out var(--rfs-motion-fast) var(--rfs-motion-spring);
+  }
+
+  /* Independent scale leaves centering transforms and collision geometry intact. */
+  html body [data-slot="dialog-content"][data-state="open"],
+  html body dialog[open]:not([data-workspace-toasts]) {
+    animation-name: rfs-dialog-in;
+  }
+  html body [data-slot="dialog-content"][data-state="closed"] {
+    animation-name: rfs-dialog-out;
+  }
+  @keyframes rfs-dialog-in {
+    from { opacity: 0; scale: .985; }
+    to { opacity: 1; scale: 1; }
+  }
+  @keyframes rfs-dialog-out {
+    from { opacity: 1; scale: 1; }
+    to { opacity: 0; scale: .985; }
+  }
+
+  html body :is([data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+    [data-slot="hover-card-content"], [data-slot="tooltip-content"],
+    [data-slot="sheet-content"]) {
+    --rfs-slide-x: 0px;
+    --rfs-slide-y: -3px;
+  }
+  html body [data-side="top"] { --rfs-slide-y: 3px; }
+  html body [data-side="left"] { --rfs-slide-x: 3px; --rfs-slide-y: 0px; }
+  html body [data-side="right"] { --rfs-slide-x: -3px; --rfs-slide-y: 0px; }
+  html body [data-slot="sheet-content"][data-side="left"] { --rfs-slide-x: -8px; }
+  html body [data-slot="sheet-content"][data-side="right"] { --rfs-slide-x: 8px; }
+  html body [data-slot="sheet-content"][data-side="top"] { --rfs-slide-y: -8px; }
+  html body [data-slot="sheet-content"][data-side="bottom"] { --rfs-slide-y: 8px; }
+  html body :is([data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+    [data-slot="hover-card-content"], [data-slot="tooltip-content"],
+    [data-slot="sheet-content"])[data-state="open"] {
+    animation-name: rfs-surface-in;
+  }
+  html body :is([data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+    [data-slot="hover-card-content"], [data-slot="tooltip-content"],
+    [data-slot="sheet-content"])[data-state="closed"] {
+    animation-name: rfs-surface-out;
+  }
+  @keyframes rfs-surface-in {
+    from { opacity: 0; translate: var(--rfs-slide-x) var(--rfs-slide-y); }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes rfs-surface-out {
+    from { opacity: 1; translate: 0 0; }
+    to { opacity: 0; translate: var(--rfs-slide-x) var(--rfs-slide-y); }
+  }
+
+  /* Animate the existing submenu container, rather than each navigation item. */
+  html body #sidebar details[open] > :not(summary) {
+    animation: rfs-feedback-in var(--rfs-motion-normal) var(--rfs-motion-spring);
+  }
+  html body #sidebar summary .nav-arrow {
+    transition: transform var(--rfs-motion-normal) var(--rfs-motion-spring);
+  }
+
+  /* Toast lifecycle events, progress countdown and pause behavior stay owned
+     by Toastify. Use a short slide without replacing stack positioning. */
+  html body .Toastify__toast[class*="Toastify__"][class*="-enter"] {
+    animation-name: rfs-toast-in;
+    animation-duration: var(--rfs-motion-normal);
+    animation-timing-function: var(--rfs-motion-ease);
+  }
+  html body .Toastify__toast[class*="Toastify__"][class*="-exit"] {
+    animation-name: rfs-toast-out;
+    animation-duration: var(--rfs-motion-fast);
+    animation-timing-function: ease-in;
+  }
+
+  @keyframes rfs-feedback-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rfs-toast-in {
+    from { opacity: 0; translate: 8px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes rfs-toast-out {
+    from { opacity: 1; translate: 0 0; }
+    to { opacity: 0; translate: 8px 0; }
+  }
+
+  html body :is(#logout, #rail-logout)[aria-busy="true"] {
+    animation: rfs-logout-feedback 900ms ease-in-out infinite alternate;
+    cursor: progress;
+  }
+  @keyframes rfs-logout-feedback {
+    from { opacity: 1; }
+    to { opacity: .65; }
+  }
+  @keyframes rfs-feedback-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html body :is([data-slot="dialog-content"], dialog[open],
+      [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+      [data-slot="hover-card-content"], [data-slot="tooltip-content"],
+      [data-slot="sheet-content"], .Toastify__toast)[data-state="closed"] {
+      animation-name: rfs-feedback-out !important;
+    }
+    html body :is([data-slot="dialog-content"], dialog[open],
+      [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"],
+      [data-slot="hover-card-content"], [data-slot="tooltip-content"],
+      [data-slot="sheet-content"]):not([data-state="closed"]),
+    html body .Toastify__toast[class*="-enter"] {
+      animation-name: rfs-feedback-in !important;
+    }
+    html body .Toastify__toast[class*="-exit"] {
+      animation-name: rfs-feedback-out !important;
+    }
+    /* Retain completion events for libraries that use them for cleanup.
+       Progress bars retain their real countdown; only decorative motion stops. */
+    html body *, html body *::before, html body *::after {
+      transition-duration: 1ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+    html body *:not(.Toastify__progress-bar),
+    html body *::before, html body *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}

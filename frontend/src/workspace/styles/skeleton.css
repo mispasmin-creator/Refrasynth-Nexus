@@ -5,7 +5,7 @@
   background-color: color-mix(in srgb, var(--theme-muted, #466455) 16%, var(--theme-surface, #f2fbf2));
   background-image: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--theme-surface, #f2fbf2) 55%, transparent) 50%, transparent 75%);
   background-size: 220% 100%;
-  animation: skeleton-sweep 1.45s ease-in-out infinite;
+  animation: skeleton-sweep 1.6s linear infinite;
 }
 
 .loading-block {
@@ -70,21 +70,9 @@
   to { background-position: -110% 0; }
 }
 
-[data-system="store"] .loading-row .loading-block {
-  animation: skeleton-reveal 0s 180ms backwards, skeleton-sweep 1.45s ease-in-out infinite;
-}
-
-@keyframes skeleton-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .loading-block,
   .loading-layout::before,
   .loading-layout::after,
   .loading-row .loading-block { animation: none; }
-  [data-system="store"] .loading-row .loading-block {
-    animation: skeleton-reveal 0s 180ms backwards;
-  }
 }

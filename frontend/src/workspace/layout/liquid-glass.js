@@ -510,7 +510,7 @@ function attachGlass(doc, shell = false) {
 	// WATER DROP TAB SWITCH ANIMATION
 	// ==================================================
 
-	function playSwitch(source, destination) {
+	function playSwitch(source, destination, sidebarSwitch = false) {
 		if (
 			!enabled() ||
 			!destination ||
@@ -525,6 +525,7 @@ function attachGlass(doc, shell = false) {
 		}
 
 		stopSwitch();
+		ring.classList.toggle("rfs-lg-sidebar-switch", sidebarSwitch);
 
 		const w = destination.width;
 		const h = destination.height;
@@ -537,18 +538,9 @@ function attachGlass(doc, shell = false) {
 			? source.top + source.height / 2 - destination.top - h / 2
 			: 0;
 
-		// Avoid excessive stretching between distant tabs.
-
-		if (Math.abs(dx) > 160 || Math.abs(dy) > 96) {
-			dx = 0;
-			dy = 0;
-		}
-
-		const sx = source ? Math.min(1.2, Math.max(0.65, source.width / w)) : 0.92;
-
-		const side = Math.abs(dx) >= Math.abs(dy);
-
-		const stretch = side ? "scale(1.4, 0.88)" : "scale(0.91, 1.4)";
+		// Keep the whole journey visible, including distant sidebar items.
+		const sx = source ? source.width / w : 1;
+		const sy = source ? source.height / h : 1;
 
 		ring.hidden = false;
 
@@ -563,26 +555,14 @@ function attachGlass(doc, shell = false) {
 			[
 				{
 					offset: 0,
-					opacity: 0,
-					transform: `translate(${dx}px,${dy}px) scale(${sx},0.96)`,
+					opacity: sidebarSwitch ? 1 : 0.65,
+					transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`,
 					borderRadius: "10px",
 				},
 				{
-					offset: 0.34,
-					opacity: 0.72,
-					transform: `translate(${dx * 0.18}px,${dy * 0.18}px) ${stretch}`,
-					borderRadius: "14px",
-				},
-				{
-					offset: 0.68,
-					opacity: 0.5,
-					transform: "translate(0,0) scale(0.97,1.035)",
-					borderRadius: "9px",
-				},
-				{
-					offset: 0.85,
-					opacity: 0.28,
-					transform: "translate(0,0) scale(1.025,0.99)",
+					offset: 0.9,
+					opacity: sidebarSwitch ? 1 : 0.72,
+					transform: "translate(0,0) scale(1)",
 					borderRadius: "10px",
 				},
 				{
@@ -593,8 +573,11 @@ function attachGlass(doc, shell = false) {
 				},
 			],
 			{
-				duration: 480,
-				easing: "cubic-bezier(.22,.72,.2,1)",
+				duration: sidebarSwitch ? 240 : 200,
+				// A gentler start makes the travel readable over long sidebar jumps.
+				easing: sidebarSwitch ? "cubic-bezier(.25,.55,.3,1)" :
+					win.getComputedStyle(doc.documentElement)
+						.getPropertyValue("--rfs-motion-spring").trim() || "cubic-bezier(.16,.8,.3,1)",
 				fill: "both",
 			},
 		);
@@ -640,6 +623,7 @@ function attachGlass(doc, shell = false) {
 			playSwitch(
 				source,
 				dest.isConnected ? dest.getBoundingClientRect() : before,
+				shell && tab.group.id === "sidebar",
 			);
 		});
 	}
@@ -681,7 +665,7 @@ function attachGlass(doc, shell = false) {
 			const next = activeTab(tab.group);
 
 			if (next && next !== old) {
-				playSwitch(source, next.getBoundingClientRect());
+				playSwitch(source, next.getBoundingClientRect(), shell && tab.group.id === "sidebar");
 			}
 		});
 	}

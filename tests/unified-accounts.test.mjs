@@ -243,7 +243,28 @@ test('unified login accepts case-insensitive username or Auth email and denies i
  assert.equal((await f.unified.authenticate('SUPER_ADMIN@example.test','example-password')).id,adminID)
  assert.equal(await f.unified.authenticate('SUPER_ADMIN','wrong'),null)
  f.db.workspace_profiles[0].is_active=false
- assert.equal(await f.unified.authenticate('SUPER_ADMIN','example-password'),null)
+ await assert.rejects(()=>f.unified.authenticate('SUPER_ADMIN','example-password'),error=>error.status===403&&error.message==='Account deactivated. Contact administrator.')
+ assert.equal(await f.unified.authenticate('SUPER_ADMIN','wrong'),null)
+ assert.equal(await f.unified.getAccount(adminID),null)
+})
+
+test('login reports deactivation only for verified credentials and never issues an inactive session',async()=>{
+ const f=fixture(),auth=accountsApi('unused',catalog,{unifiedAuth:f.unified})
+ f.db.workspace_profiles[0].is_active=false
+ for(const username of ['SUPER_ADMIN','SUPER_ADMIN@example.test']){
+  const incorrect=await request(auth,'login',{body:{username,password:'wrong'}})
+  assert.equal(incorrect.status,400)
+  assert.equal(incorrect.body.error,'Username or password incorrect.')
+  assert.equal(incorrect.headers['Set-Cookie'],undefined)
+  const inactive=await request(auth,'login',{body:{username,password:'example-password'}})
+  assert.equal(inactive.status,403)
+  assert.equal(inactive.body.error,'Account deactivated. Contact administrator.')
+  assert.equal(inactive.headers['Set-Cookie'],undefined)
+ }
+ const unknown=await request(auth,'login',{body:{username:'UNKNOWN_USER',password:'example-password'}})
+ assert.equal(unknown.status,400)
+ assert.equal(unknown.body.error,'Username or password incorrect.')
+ assert.equal(unknown.headers['Set-Cookie'],undefined)
 })
 
 test('create user saves Auth, profile and exact grants without accepting client admin flags',async()=>{

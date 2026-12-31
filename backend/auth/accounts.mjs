@@ -407,7 +407,7 @@ export function accountsApi(
 					required(recent.length < 6, 'Wait a minute before trying again.', 429);
 					failures.set(attempt, [...recent, Date.now()]);
 					const account = await unifiedAuth.authenticate(identifier, body.password);
-					required(account, 'Username, email or password incorrect, or account inactive.', 400);
+					required(account, 'Username or password incorrect.', 400);
 					failures.delete(attempt);
 					if (sessionStore) await sessionStore.clearAttempts(attempt);
 					await deleteLogin(token(req));

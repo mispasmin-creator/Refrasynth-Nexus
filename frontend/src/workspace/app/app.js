@@ -496,9 +496,24 @@ function home() {
 	});
 }
 $("#logout").onclick = $("#rail-logout").onclick = async () => {
-	await request("logout", {});
-	sessionStorage.removeItem("rs_impersonation");
-	location.reload();
+	const logoutButton = $("#logout");
+	const railLogout = $("#rail-logout");
+	const label = logoutButton.textContent;
+	const railLabel = railLogout.getAttribute("aria-label");
+	logoutButton.textContent = "Logging out…";
+	railLogout.setAttribute("aria-label", "Logging out…");
+	logoutButton.setAttribute("aria-busy", "true");
+	railLogout.setAttribute("aria-busy", "true");
+	try {
+		await request("logout", {});
+		sessionStorage.removeItem("rs_impersonation");
+		location.reload();
+	} finally {
+		logoutButton.textContent = label;
+		railLogout.setAttribute("aria-label", railLabel);
+		logoutButton.removeAttribute("aria-busy");
+		railLogout.removeAttribute("aria-busy");
+	}
 };
 $("#home").onclick = window.closePage = home;
 admin.onclick = () => manage();

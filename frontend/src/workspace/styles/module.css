@@ -5,6 +5,7 @@
 @import url("./toaster.css") screen;
 @import url("./liquid-glass.css") screen;
 @import url("./compatibility.css") screen;
+@import url("./interactions.css") screen;
 @media screen {
  html:root:is([data-night], :has(> body.dark)) [data-create-kitting] {
   --kitting-surface: var(--theme-surface);

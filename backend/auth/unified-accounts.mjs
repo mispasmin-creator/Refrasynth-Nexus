@@ -59,14 +59,19 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   for(const key of Object.keys(rights))rights[key].sort()
   return {id:profile.id,username:profile.username,name:profile.full_name,email:profile.email||'',phone:profile.phone||'',employee:profile.employee_id||'',department:profile.department||'',designation:profile.designation||'',photo:profile.photo_url||'',admin:profile.is_super_admin===true,systemAdmin:profile.is_super_admin!==true&&profile.is_admin===true,disabled:profile.is_active!==true,rights,unified:true,businessDataAllowed:true,updatedAt:profile.updated_at}
  }
- async function getAccount(id){
+ async function getAccount(id,{login=false}={}){
   if(!uid(id))return null
   const [profile,grants,reference,auth]=await Promise.all([
    client.from('workspace_profiles').select(fields).eq('id',id).maybeSingle().then(check),
    rows(client.from('workspace_user_permissions').select('scope_id,action_id').eq('user_id',id).order('scope_id').order('action_id')),refs(),
    client.auth.admin.getUserById(id),
   ])
-  if(!profile||!profile.is_active)return null
+  if(!profile)return null
+  if(!profile.is_active){
+   // Only reveal inactivity after signIn has verified the supplied password.
+   if(login)fail('Account deactivated. Contact administrator.',403)
+   return null
+  }
   if(auth.error||!auth.data.user||Date.parse(auth.data.user.banned_until)>now())return null
   return {...account(profile,grants,reference),email:auth.data.user.email||profile.email||''}
  }
@@ -110,7 +115,7 @@ export function createUnifiedAccounts(catalog,{client,signIn,now=()=>Date.now()}
   }
   const result=await signIn(email,password)
   if(result.error)return null
-  return getAccount(result.data.user.id)
+  return getAccount(result.data.user.id,{login:true})
  }
  function profileData(input){
   const result={}
